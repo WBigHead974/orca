@@ -6,7 +6,7 @@ export const SHELL_PAGE_URL = `${SHELL_ORIGIN}/harmony/index.html`
 const MOBILE_PAGE_URL = `${MOBILE_ORIGIN}/mobile/index.html`
 
 export const PROXY_PERMISSION = '{"javascriptProxyPermission":{"urlPermissionList":' +
-  '[{"scheme":"https","host":"orca.app.local","port":"","path":"harmony/index.html"}]}}'
+  '[{"scheme":"https","host":"orca.app.local","port":"","path":"/harmony/index.html"}]}}'
 
 const SHELL_FILES = new Map<string, string>([
   ['/harmony.css', 'harmony.css'],
