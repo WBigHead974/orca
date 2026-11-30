@@ -15,12 +15,12 @@ export async function readPairingCredential(): Promise<string | undefined> {
     if (!(secret instanceof Uint8Array)) {
       throw new Error('Pairing credential is unreadable')
     }
-    return new util.TextDecoder('utf-8', { fatal: true }).decodeWithStream(secret)
+    return new util.TextDecoder('utf-8', { fatal: true }).decodeToString(secret)
   } catch (error) {
     if ((error as BusinessError).code === asset.ErrorCode.NOT_FOUND) {
       return undefined
     }
-    throw error
+    throw new Error('Pairing credential could not be read')
   }
 }
 
@@ -48,7 +48,7 @@ export async function deletePairingCredential(): Promise<void> {
     await asset.remove(query)
   } catch (error) {
     if ((error as BusinessError).code !== asset.ErrorCode.NOT_FOUND) {
-      throw error
+      throw new Error('Pairing credential could not be removed')
     }
   }
 }

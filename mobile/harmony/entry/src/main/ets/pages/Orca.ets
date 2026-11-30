@@ -23,34 +23,38 @@ struct Orca {
   }
 
   build() {
-    Web({ src: SHELL_PAGE_URL, controller: this.controller })
-      .width('100%')
-      .height('100%')
-      .javaScriptAccess(true)
-      .domStorageAccess(true)
-      .fileAccess(false)
-      .databaseAccess(false)
-      .geolocationAccess(false)
-      .mixedMode(MixedMode.None)
-      .multiWindowAccess(false)
-      .allowWindowOpenMethod(false)
-      .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_CONTENT)
-      .onLoadIntercept((event) => interceptNavigation(event.data))
-      .onInterceptRequest((event) => servePackagedPage(this.abilityContext().resourceManager, event.request))
-      .onPermissionRequest((event) => event.request.deny())
-      .onPageBegin((event) => {
-        if (event.url === SHELL_PAGE_URL) {
-          this.bridge.resetDocument()
-        }
-      })
-      .onRenderExited(() => this.bridge.resetDocument())
-      .javaScriptProxy({
-        object: this.bridge,
-        name: 'OrcaHarmonyNative',
-        methodList: ['socketOpen', 'socketSend', 'socketClose', 'loadCredential', 'saveCredential',
-          'clearCredential', 'openExternal'],
-        controller: this.controller,
-        permission: PROXY_PERMISSION
-      })
+    Column() {
+      Web({ src: SHELL_PAGE_URL, controller: this.controller })
+        .width('100%')
+        .height('100%')
+        .javaScriptAccess(true)
+        .domStorageAccess(true)
+        .fileAccess(false)
+        .databaseAccess(false)
+        .geolocationAccess(false)
+        .mixedMode(MixedMode.None)
+        .multiWindowAccess(false)
+        .allowWindowOpenMethod(false)
+        .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_CONTENT)
+        .onLoadIntercept((event) => interceptNavigation(event.data))
+        .onInterceptRequest((event) => servePackagedPage(this.abilityContext().resourceManager, event.request))
+        .onPermissionRequest((event) => event.request.deny())
+        .onPageBegin((event) => {
+          if (event.url === SHELL_PAGE_URL) {
+            this.bridge.resetDocument()
+          }
+        })
+        .onRenderExited(() => this.bridge.resetDocument())
+        .javaScriptProxy({
+          object: this.bridge,
+          name: 'OrcaHarmonyNative',
+          methodList: ['socketOpen', 'socketSend', 'socketClose', 'loadCredential', 'saveCredential',
+            'clearCredential', 'openExternal'],
+          controller: this.controller,
+          permission: PROXY_PERMISSION
+        })
+    }
+    .width('100%')
+    .height('100%')
   }
 }
