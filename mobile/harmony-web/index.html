@@ -16,6 +16,7 @@
           <header class="brand">
             <img src="/harmony-icon.png" width="48" height="48" alt="" />
             <span>Orca</span>
+            <button id="settings-button" class="secondary" type="button">Settings</button>
           </header>
           <div id="restoring" class="surface" role="status">Checking for a paired computer…</div>
           <section id="pairing" class="surface" aria-labelledby="pair-title" hidden>
@@ -41,11 +42,10 @@
             </form>
           </section>
           <section id="paired" class="surface" aria-labelledby="paired-title" hidden>
-            <h1 id="paired-title">Paired computer</h1>
-            <p id="host-name" class="host-name"></p>
-            <p id="host-endpoint" class="host-endpoint"></p>
-            <button id="open-button" type="button">Open workspaces</button>
-            <button id="forget-button" class="secondary" type="button">Forget this computer</button>
+            <h1 id="paired-title">Computers</h1>
+            <div id="host-list" class="host-list"></div>
+            <button id="pair-more-button" class="secondary" type="button">Pair a computer</button>
+            <button id="new-workspace-button" class="secondary" type="button">New workspace</button>
           </section>
           <div id="restore-actions" class="actions" hidden>
             <button id="retry-button" class="secondary" type="button">
@@ -57,6 +57,8 @@
         </div>
       </main>
     </div>
+    <main id="shell-screen" class="picker shell-screen" hidden></main>
+    <dialog id="shell-overlay"></dialog>
     <section id="host-view" aria-label="Orca workspaces" hidden>
       <div id="workspace-frame"></div>
       <div id="workspace-loading" class="workspace-loading" role="status" hidden>

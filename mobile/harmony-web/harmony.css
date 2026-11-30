@@ -70,8 +70,10 @@ body {
 
 .picker {
   display: grid;
-  align-items: center;
-  min-height: 100dvh;
+  align-items: safe center;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
   padding: calc(2rem + var(--harmony-inset-top, 0px)) calc(1.5rem + var(--harmony-inset-right, 0px))
     calc(2rem + var(--harmony-inset-bottom, 0px)) calc(1.5rem + var(--harmony-inset-left, 0px));
 }
@@ -123,7 +125,8 @@ p {
   color: var(--muted-foreground);
 }
 
-#pair-form {
+#pair-form,
+.shell-form {
   display: grid;
   gap: 0.75rem;
   margin-top: 0.25rem;
@@ -223,8 +226,25 @@ dialog::backdrop {
 #workspace-frame,
 .workspace-loading {
   position: fixed;
-  inset: var(--harmony-inset-top, 0px) var(--harmony-inset-right, 0px)
-    var(--harmony-inset-bottom, 0px) var(--harmony-inset-left, 0px);
+  inset: 0;
+}
+
+#host-view:not([data-overlay]) {
+  background: var(--background);
+}
+
+.shell-screen > .surface {
+  width: min(100%, 27rem);
+  margin-inline: auto;
+}
+
+.host-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+#settings-button {
+  margin-inline-start: auto;
 }
 
 #workspace-frame iframe {

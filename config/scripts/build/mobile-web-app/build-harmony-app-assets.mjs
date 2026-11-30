@@ -60,6 +60,11 @@ function harmonyModulePlugin() {
       build.onResolve({ filter: /^react-native-reanimated$/ }, () => ({
         path: join(source, 'reanimated-harmony.mjs')
       }))
+      build.onResolve({ filter: /^expo-router$/ }, ({ importer }) =>
+        importer && !importer.includes('node_modules')
+          ? { path: join(source, 'router/harmony-router.tsx') }
+          : undefined
+      )
     }
   }
 }

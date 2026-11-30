@@ -5,9 +5,14 @@ import {
   BRIDGE_RPC_ENVELOPE_GRANT
 } from '../src/mobile-web-shell/bridge/protocol/bridge-frame-fields'
 import type { BridgeColorScheme } from '../src/mobile-web-shell/bridge/protocol/bridge-envelope'
+import {
+  BRIDGE_MAX_ROUTE_HREF_CHARS,
+  BRIDGE_ROUTE_HREF_PATTERN
+} from '../src/mobile-web-shell/bridge/protocol/bridge-caps'
 import type { BridgeInitRoute } from '../src/mobile-web-shell/bridge/protocol/bridge-init-route'
 import { BridgeInitRouteSchema } from '../src/mobile-web-shell/bridge/protocol/bridge-init-route'
 import {
+  clipboardReadParamsSchema,
   clipboardWriteParamsSchema,
   linkOpenParamsSchema,
   storageReadParamsSchema
@@ -27,11 +32,17 @@ import {
   pageStorageKeysForRoute,
   PAGE_STORAGE_MAX_VALUE_CHARS
 } from '../src/mobile-web-shell/page-storage/page-storage-keys'
+import { getBrowserLanguageDetection } from '../../src/shared/i18n/ui-locale'
 import type { HarmonyHost } from './runtime'
-import { requestHarmonyNative } from './native-request'
+import { readHarmonyClipboardText, writeHarmonyClipboardText } from './adapters/harmony-clipboard'
 import { serveHarmonyHaptic } from './adapters/harmony-haptics'
 import { processDeviceStore } from './adapters/harmony-device-store'
 import { openExternalLink } from './adapters/harmony-external-link'
+import {
+  harmonyKeyboardInsetSource,
+  harmonySafeAreaSource,
+  publishHarmonyInsetsTo
+} from './adapters/harmony-safe-area-provider'
 
 declare const ORCA_HARMONY_BUILD_ID: string
 declare const ORCA_HARMONY_PAGE_ORIGIN: string
@@ -47,6 +58,7 @@ const supported = new Set([
   BRIDGE_SCREENCAST_BINARY_GRANT,
   BRIDGE_STORE_VERB,
   BRIDGE_HAPTICS_GRANT,
+  'native.clipboard.read',
   'native.clipboard.write',
   'native.link.open'
 ])
@@ -56,20 +68,34 @@ const pageRoutes = ORCA_HARMONY_PAGE_ROUTES.map((route) => ({
   optionalGrants: (route.optionalGrants ?? []).filter((grant) => supported.has(grant))
 }))
 
-export function workspaceRoute(href: string, hostId: string): BridgeInitRoute | null {
+export function workspaceRoute(
+  href: string,
+  hostId: string
+): (BridgeInitRoute & { pattern: string }) | null {
+  if (href.length > BRIDGE_MAX_ROUTE_HREF_CHARS || !BRIDGE_ROUTE_HREF_PATTERN.test(href)) {
+    return null
+  }
   const normalized = new URL(href, ORCA_HARMONY_PAGE_ORIGIN)
+  const [empty, area, routeHost] = normalized.pathname.split('/')
   if (
     normalized.origin !== ORCA_HARMONY_PAGE_ORIGIN ||
-    normalized.pathname.split('/')[2] !== encodeURIComponent(hostId) ||
-    !pageRoutes.some(({ pathname }) => matchesRoutePattern(normalized.pathname, pathname))
+    empty !== '' ||
+    area !== 'h' ||
+    routeHost !== encodeURIComponent(hostId)
   ) {
+    return null
+  }
+  const match = pageRoutes.find(({ pathname }) =>
+    matchesRoutePattern(normalized.pathname, pathname)
+  )
+  if (match === undefined) {
     return null
   }
   const route = BridgeInitRouteSchema.safeParse({
     pathname: normalized.pathname,
     params: Object.fromEntries(normalized.searchParams)
   })
-  return route.success ? route.data : null
+  return route.success ? { ...route.data, pattern: match.pathname } : null
 }
 
 export type WorkspacePage = { back: () => boolean; dispose: () => void }
@@ -79,7 +105,7 @@ export function mountWorkspacePage(args: {
   connection: HarmonyHost
   route: BridgeInitRoute
   onNavigate: (href: string, replace: boolean) => void
-  onBack: () => void
+  onBack: () => boolean
   onPaint: () => void
   onFault: () => void
   onExternalLink: (url: string) => void
@@ -104,9 +130,11 @@ export function mountWorkspacePage(args: {
 
   const theme = matchMedia('(prefers-color-scheme: dark)')
   const colorScheme = (): BridgeColorScheme => (theme.matches ? 'dark' : 'light')
+  const uiLocale = () => getBrowserLanguageDetection().locale
   const startupTimer = window.setTimeout(args.onFault, PAGE_STARTUP_TIMEOUT)
   let round = 0
   let disposed = false
+  let pageClaimedBack = false
   const bridge = createBridgeHost({
     ...view,
     client: connection.client,
@@ -114,6 +142,9 @@ export function mountWorkspacePage(args: {
     sessionId: crypto.randomUUID(),
     route,
     colorScheme: colorScheme(),
+    uiLocale: uiLocale(),
+    safeAreaInsets: harmonySafeAreaSource.read(),
+    keyboardInset: harmonyKeyboardInsetSource.read(),
     shellGrants: [
       BRIDGE_FAULT_GRANT,
       BRIDGE_RPC_ENVELOPE_GRANT,
@@ -150,9 +181,13 @@ export function mountWorkspacePage(args: {
       if (verb === BRIDGE_STORE_VERB) {
         return serveDeviceStoreVerb(processDeviceStore(), host.id, params)
       }
+      if (verb === 'native.clipboard.read') {
+        clipboardReadParamsSchema.parse(params)
+        return { value: await readHarmonyClipboardText() }
+      }
       if (verb === 'native.clipboard.write') {
         const { value } = clipboardWriteParamsSchema.parse(params)
-        await requestHarmonyNative('copyText', value)
+        await writeHarmonyClipboardText(value)
         return { written: true }
       }
       if (verb === 'native.link.open') {
@@ -180,13 +215,12 @@ export function mountWorkspacePage(args: {
     onPageFault: args.onFault,
     onRouteRefused: args.onFault,
     onNavigate: args.onNavigate,
-    onNavigateBack: () => {
-      args.onBack()
-      return 'popped'
-    },
+    onNavigateBack: () => (args.onBack() ? 'popped' : 'nothing-to-pop'),
     onExternalLink: args.onExternalLink,
     onHaptic: serveHarmonyHaptic,
-    onPageBackClaim: () => {},
+    onPageBackClaim: (claimed) => {
+      pageClaimedBack = claimed
+    },
     onPageLocation: () => {},
     onRouteParamClear: (parameter, value) => {
       if (heldRoute.params?.[parameter] === value) {
@@ -198,7 +232,9 @@ export function mountWorkspacePage(args: {
     }
   })
   const stopStatus = connection.subscribeStatus(bridge.publishHostStatus)
+  const stopInsets = publishHarmonyInsetsTo(bridge)
   const publishColorScheme = () => bridge.publishColorScheme(colorScheme())
+  const publishUiLocale = () => bridge.publishUiLocale(uiLocale())
   const receive = (event: MessageEvent<unknown>) => {
     if (
       event.origin === ORCA_HARMONY_PAGE_ORIGIN &&
@@ -217,11 +253,12 @@ export function mountWorkspacePage(args: {
     }
   }
   theme.addEventListener('change', publishColorScheme)
+  window.addEventListener('languagechange', publishUiLocale)
   window.addEventListener('message', receive)
   document.addEventListener('visibilitychange', sendVisibility)
   args.container.replaceChildren(frame)
   return {
-    back: bridge.sendBack,
+    back: () => pageClaimedBack && bridge.sendBack(),
     dispose: () => {
       if (disposed) {
         return
@@ -229,7 +266,9 @@ export function mountWorkspacePage(args: {
       disposed = true
       window.clearTimeout(startupTimer)
       stopStatus()
+      stopInsets()
       theme.removeEventListener('change', publishColorScheme)
+      window.removeEventListener('languagechange', publishUiLocale)
       window.removeEventListener('message', receive)
       document.removeEventListener('visibilitychange', sendVisibility)
       bridge.dispose()

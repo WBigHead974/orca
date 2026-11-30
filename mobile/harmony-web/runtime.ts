@@ -4,13 +4,13 @@ import {
   resolvePairingHostIdentity,
   savePairedHost
 } from '../src/host-catalog/host-store'
-import type { HostProfile } from '../src/host-catalog/host-profile'
+import type { HostCatalogEntry, HostProfile } from '../src/host-catalog/host-profile'
 import { readStoredHostProfilesForMutation } from '../src/host-catalog/host-metadata-store'
 import { classifyRemotePairingHostname } from '../../src/shared/remote-runtime/pairing/remote-pairing-address'
 import type { BridgeInitHost } from '../src/mobile-web-shell/bridge/protocol/bridge-envelope'
 import { parsePairingCode } from '../src/pairing/pairing'
 import { exchangePairingTicket } from '../src/pairing/pairing-ticket-exchange'
-import { decodeHostStatusReply, sendHostStatusRead } from '../src/query/host-status-query'
+import { decodeHostStatusReply, readHostStatusReply } from '../src/query/host-status-query'
 import { evaluateCompat } from '../src/transport/connection/protocol-compat'
 import { startRuntimeStatusProbe } from '../src/transport/connection/runtime-status-probe'
 import { createStableLogicalRpcClient } from '../src/transport/connection/stable-logical-rpc-client'
@@ -42,8 +42,6 @@ export type HarmonyHost = {
   subscribeStatus: (listener: () => void) => () => void
 }
 
-let selectedHostId: string | null = null
-
 const CONNECTION_TIMEOUT_MS = 22_000
 
 class HarmonyError extends Error {}
@@ -68,7 +66,7 @@ function checkHostCompatibility(status: HostStatusReply | null): HostStatusReply
 
 async function readCompatibleStatus(client: RpcClient): Promise<HostStatusReply> {
   try {
-    const reply = await sendHostStatusRead(client, {
+    const reply = await readHostStatusReply(client, {
       timeoutMs: CONNECTION_TIMEOUT_MS,
       budgetSpansConnect: true
     })
@@ -170,7 +168,7 @@ function openedHost(
   }
 }
 
-export async function connectHarmonyHost(code: string): Promise<HarmonyHost> {
+export async function connectHarmonyHost(code: string): Promise<string> {
   const offer = parsePairingCode(code)
   if (!offer || offer.scope === 'runtime') {
     throw localized('Enter an Orca mobile pairing link.', '请输入 Orca 移动端配对链接。')
@@ -222,18 +220,13 @@ export async function connectHarmonyHost(code: string): Promise<HarmonyHost> {
   } finally {
     candidate.close()
   }
-  selectedHostId = profile.id
   forgetHarmonyHostClient(profile.id)
-  const entry = (await loadHostCatalog()).find(({ id }) => id === profile.id)
-  if (!entry?.profile) {
-    throw localized('Could not read the saved pairing.', '无法读取已保存的配对。')
-  }
-  return connectPairedHost(entry.profile)
+  return profile.id
 }
 
-export async function restoreHarmonyHost(): Promise<HarmonyHost | null> {
+export async function restoreHarmonyCatalog(): Promise<HostCatalogEntry[]> {
   try {
-    const migratedId = await migrateLegacyPairing({
+    await migrateLegacyPairing({
       readLegacy: () => requestHarmonyNative('readLegacyPairingCredential'),
       removeLegacy: async () => {
         await requestHarmonyNative('deleteLegacyPairingCredential')
@@ -243,41 +236,31 @@ export async function restoreHarmonyHost(): Promise<HarmonyHost | null> {
     })
     await readStoredHostProfilesForMutation()
     startDeviceStore()
-    const catalog = await loadHostCatalog()
-    const entry =
-      catalog.find(({ id }) => id === (migratedId ?? selectedHostId)) ??
-      catalog.reduce<(typeof catalog)[number] | undefined>(
-        (latest, host) => (!latest || host.lastConnected > latest.lastConnected ? host : latest),
-        undefined
-      )
-    selectedHostId = entry?.id ?? null
-    if (!entry) {
-      return null
-    }
-    if (entry.profile) {
-      return await connectPairedHost(entry.profile)
-    }
-  } catch (error) {
-    if (error instanceof HarmonyError) {
-      throw error
-    }
+    return await loadHostCatalog()
+  } catch {
+    throw localized('Could not read the saved pairing.', '无法读取已保存的配对。')
   }
-  throw localized('Could not read the saved pairing.', '无法读取已保存的配对。')
 }
 
-export async function clearHarmonyHost(): Promise<void> {
+export async function openHarmonyWorkspaceHost(hostId: string): Promise<HarmonyHost> {
+  const entry = (await loadHostCatalog()).find(({ id }) => id === hostId)
+  if (!entry?.profile) {
+    throw localized('Could not read the saved pairing.', '无法读取已保存的配对。')
+  }
+  return connectPairedHost(entry.profile)
+}
+
+export async function clearHarmonyHost(hostId: string | null): Promise<void> {
   try {
-    if (selectedHostId === null) {
+    if (hostId === null) {
       await requestHarmonyNative('deleteLegacyPairingCredential')
       return
     }
-    const hostId = selectedHostId
     await removeHost(hostId)
     forgetHarmonyHostClient(hostId)
     const store = processDeviceStore()
     store.fenceHostCache(hostId, true)
     void store.wipeHost(hostId).catch(() => undefined)
-    selectedHostId = null
   } catch {
     throw localized('Could not remove the saved pairing.', '无法移除已保存的配对。')
   }

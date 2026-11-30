@@ -6,6 +6,7 @@ import {
 } from '../../src/transport/connection/client-context'
 import type { RpcClientContextValue } from '../../src/transport/connection/rpc-client-context-contract'
 import type { HostClientAcquisition } from '../../src/transport/connection/host-client-acquisition-registry'
+import type { ConnectionState } from '../../src/transport/connection/connection-state'
 import type { HostProfile } from '../../src/host-catalog/host-profile'
 import type { RpcClient } from '../../src/transport/rpc/rpc-client-contract'
 import { watchHostRevocation } from '../../src/transport/connection/host-revocation-watch'
@@ -174,6 +175,15 @@ export function releaseHarmonyHostClient(
 
 export function forgetHarmonyHostClient(hostId: string): void {
   activePool?.forgetHostClient(hostId)
+}
+
+export function watchHarmonyHostState(
+  hostId: string,
+  listener: (state: ConnectionState) => void
+): () => void {
+  const pool = activePool
+  listener(pool?.getState(hostId) ?? 'disconnected')
+  return pool?.subscribeHostState(hostId, listener) ?? (() => {})
 }
 
 const clientIds = new WeakMap<RpcClient, string>()

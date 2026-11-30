@@ -45,7 +45,8 @@ struct Orca {
         .mixedMode(MixedMode.None)
         .multiWindowAccess(false)
         .allowWindowOpenMethod(false)
-        .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_CONTENT)
+        // Keep layout height stable because the workspace already lifts its controls by the native inset.
+        .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_VISUAL)
         .onLoadIntercept((event) => interceptNavigation(event.data))
         .onInterceptRequest((event) => servePackagedPage(this.abilityContext().resourceManager, event.request))
         .onPermissionRequest((event) => event.request.deny())

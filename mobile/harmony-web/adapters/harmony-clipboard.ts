@@ -14,15 +14,18 @@ export type ClipboardReader = {
   contents: () => Promise<ClipboardContents>
 }
 
-const writer: ClipboardWriter = {
-  // A refused write rejects so callers cannot show Copied for text that never landed.
-  writeText: async (value) => {
-    await requestHarmonyNative('copyText', value)
-  }
+export async function writeHarmonyClipboardText(value: string): Promise<void> {
+  await requestHarmonyNative('copyText', value)
 }
 
+export async function readHarmonyClipboardText(): Promise<string> {
+  return (await requestHarmonyNative('readText')) ?? ''
+}
+
+const writer: ClipboardWriter = { writeText: writeHarmonyClipboardText }
+
 const reader: ClipboardReader = {
-  readText: async () => (await requestHarmonyNative('readText')) ?? '',
+  readText: readHarmonyClipboardText,
   readImage: async () => null,
   // HarmonyOS serves text only; the system edit menu owns image paste.
   contents: async () => ({ text: true, image: false })
