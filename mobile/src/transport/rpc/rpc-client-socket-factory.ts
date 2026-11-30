@@ -11,6 +11,7 @@ type SocketFactoryOptions = {
   endpoint: string
   deviceToken: string
   serverPublicKeyB64: string
+  createSocket?: (endpoint: string) => WebSocket
   getCurrentSocket: () => WebSocket | null
   getState: () => ConnectionState
   getReconnectAttempt: () => number
@@ -65,6 +66,7 @@ export class RpcClientSocketFactory {
       deviceToken: this.options.deviceToken,
       serverPublicKeyB64: this.options.serverPublicKeyB64,
       framingPolicy: this.framingPolicy,
+      createSocket: this.options.createSocket,
       getCurrentSocket: this.options.getCurrentSocket,
       getState: this.options.getState,
       getReconnectAttempt: this.options.getReconnectAttempt,

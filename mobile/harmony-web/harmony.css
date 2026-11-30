@@ -1,0 +1,258 @@
+@font-face {
+  font-family: Geist;
+  src: url('/harmony-geist.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Values match the Orca theme tokens in src/renderer/src/assets/main.css. */
+:root {
+  color-scheme: light dark;
+  --background: #fff;
+  --foreground: #0a0a0a;
+  --card: #fff;
+  --card-foreground: #0a0a0a;
+  --muted-foreground: #696969;
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --accent: #f5f5f5;
+  --accent-foreground: #171717;
+  --border: #e5e5e5;
+  --input: #e5e5e5;
+  --ring: #a1a1a1;
+  --destructive: #e40014;
+  --destructive-foreground: #fff;
+  --radius: 0.625rem;
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #f0f0f0;
+    --card: #171717;
+    --card-foreground: #f0f0f0;
+    --muted-foreground: #acacac;
+    --primary: #e5e5e5;
+    --primary-foreground: #171717;
+    --accent: #404040;
+    --accent-foreground: #f0f0f0;
+    --border: rgb(255 255 255 / 0.07);
+    --input: rgb(255 255 255 / 0.15);
+    --ring: #737373;
+    --destructive: #ff6568;
+    --destructive-foreground: #450a0a;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  color: var(--foreground);
+  background: var(--background);
+  font:
+    400 0.875rem/1.5 Geist,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.picker {
+  display: grid;
+  align-items: center;
+  min-height: 100dvh;
+  padding: 2rem 1.5rem;
+}
+
+.picker-content {
+  width: min(100%, 27rem);
+  margin-inline: auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.brand {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.brand img {
+  border-radius: var(--radius-md);
+}
+
+.surface {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+}
+
+#pair-instructions,
+#forget-description,
+.host-endpoint,
+#restoring {
+  color: var(--muted-foreground);
+}
+
+#pair-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+label,
+.host-name {
+  font-weight: 600;
+}
+
+.host-name,
+.host-endpoint {
+  overflow-wrap: anywhere;
+}
+
+input,
+button {
+  border-radius: var(--radius-md);
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
+
+input {
+  min-width: 0;
+  border: 1px solid var(--input);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+input::placeholder {
+  color: var(--muted-foreground);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--destructive);
+}
+
+button {
+  border: 1px solid transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button.secondary {
+  border-color: var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+button.secondary:active {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+button.destructive {
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0.5rem;
+}
+
+dialog {
+  width: min(calc(100% - 3rem), 27rem);
+  border: 0;
+  border-radius: var(--radius-xl);
+  padding: 0;
+}
+
+dialog::backdrop {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+
+.error {
+  color: var(--destructive);
+  overflow-wrap: anywhere;
+}
+
+#host-view,
+#workspace-frame,
+.workspace-loading {
+  position: fixed;
+  inset: 0;
+}
+
+#workspace-frame iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+
+.workspace-loading {
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+
+.notice {
+  position: fixed;
+  inset-inline: 1rem;
+  bottom: 1rem;
+  max-width: 27rem;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  color: var(--card-foreground);
+}

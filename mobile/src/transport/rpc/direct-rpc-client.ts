@@ -27,8 +27,6 @@ import type { ConnectionState, ForegroundNudgeReason } from '../connection/conne
 import type { RpcResponse } from './rpc-wire-types'
 import { negotiateMobileRuntimeCapabilities } from '../connection/mobile-runtime-capability-negotiation'
 
-const DIRECT_FOREGROUND_PROBE_MIN_INTERVAL_MS = 10_000
-
 export class DirectRpcClient implements RpcClient {
   private socketSession: RpcClientSocketSession | null = null
   private readonly connectionState: RpcClientConnectionState
@@ -78,7 +76,7 @@ export class DirectRpcClient implements RpcClient {
     })
     this.liveness = new RpcSessionLivenessWatchdog({
       transport: 'direct',
-      voluntaryProbeMinIntervalMs: DIRECT_FOREGROUND_PROBE_MIN_INTERVAL_MS,
+      voluntaryProbeMinIntervalMs: 10_000,
       sendProbe: (identity, id) => identity === this.livenessSession && this.sendLivenessProbe(id),
       terminate: (identity) => {
         if (identity === this.livenessSession && this.socketSession === this.livenessSession) {
@@ -91,6 +89,7 @@ export class DirectRpcClient implements RpcClient {
       endpoint,
       deviceToken,
       serverPublicKeyB64,
+      createSocket: options.createSocket,
       getCurrentSocket: () => this.socketSession?.socket ?? null,
       getState: () => this.getState(),
       getReconnectAttempt: () => this.getReconnectAttempt(),

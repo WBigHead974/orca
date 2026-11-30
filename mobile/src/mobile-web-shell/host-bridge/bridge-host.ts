@@ -29,7 +29,8 @@ import type { BridgeHost, BridgeHostOptions } from './bridge-host-contract'
 // Bind the host structurally to one RPC client; the protocol lets pages name no other host. Native origin checks reject expired sessions, and init caps are enforced here.
 export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
   const { client, buildId, sessionId, pageRoutes, host } = options
-  const granted: readonly string[] = [...BRIDGE_SHELL_GRANTS, ...options.routeGrants]
+  const shellGrants = options.shellGrants ?? BRIDGE_SHELL_GRANTS
+  const granted = shellGrants.concat(options.routeGrants)
   // Validate manifest pairs like the route: a pair refused by the page would invalidate the entire init.
   const parsedRouteGrants =
     options.pageRouteGrants === undefined

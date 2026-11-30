@@ -28,6 +28,7 @@ type SocketSessionOptions = {
   deviceToken: string
   serverPublicKeyB64: string
   framingPolicy: PairedE2EEFramingPolicy
+  createSocket?: (endpoint: string) => WebSocket
   getCurrentSocket: () => WebSocket | null
   getState: () => ConnectionState
   getReconnectAttempt: () => number
@@ -57,7 +58,9 @@ export class RpcClientSocketSession {
   private handshakeTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(private readonly options: SocketSessionOptions) {
-    this.socket = receiveBinaryAsBase64(new WebSocket(options.endpoint))
+    this.socket = receiveBinaryAsBase64(
+      options.createSocket?.(options.endpoint) ?? new WebSocket(options.endpoint)
+    )
     this.attachHandlers()
     this.armConnectTimeout()
   }

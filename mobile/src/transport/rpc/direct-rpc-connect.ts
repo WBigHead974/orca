@@ -8,6 +8,7 @@ export type ConnectOptions = {
   onLog?: ConnectionLogSink
   /** The paired host, so the capabilities its loaded page declares are advertised too. */
   hostId?: string
+  createSocket?: (endpoint: string) => WebSocket
 }
 
 export function connect(

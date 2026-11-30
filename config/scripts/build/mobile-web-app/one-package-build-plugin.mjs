@@ -74,11 +74,11 @@ const PACKAGE_BUILD_REDIRECTS = [
   {
     // These subpaths resolve to the CommonJS build, which keeps all of sha2 (sha512 too); the esm one shakes.
     from: '@noble/hashes/sha256',
-    to: '@noble/hashes/esm/sha256.js'
+    to: join(mobileDir, 'node_modules/@noble/hashes/esm/sha256.js')
   },
   {
     from: '@noble/hashes/utils',
-    to: '@noble/hashes/esm/utils.js'
+    to: join(mobileDir, 'node_modules/@noble/hashes/esm/utils.js')
   },
   {
     // react-native-web pins an older color parser than expo-router's; every importer takes expo-router's,
