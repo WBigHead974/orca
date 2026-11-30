@@ -1,14 +1,16 @@
 import { common } from '@kit.AbilityKit'
 import { url } from '@kit.ArkTS'
 import { webview } from '@kit.ArkWeb'
+import { pasteboard } from '@kit.BasicServicesKit'
 import { HarmonySocketEvent, HarmonySockets } from './HarmonySockets'
 import { deletePairingCredential, readPairingCredential, writePairingCredential } from './PairingCredential'
+import { scanPairingCode } from './PairingScanner'
 
-type CredentialOperation = 'load' | 'save' | 'clear'
+type NativeOperation = 'load' | 'save' | 'clear' | 'copyText' | 'openLink' | 'scanPairing'
 
-interface CredentialResult {
+interface NativeResult {
   id: number
-  operation: CredentialOperation
+  operation: NativeOperation
   value?: string
   ok: boolean
 }
@@ -65,18 +67,34 @@ export class HarmonyWebBridge {
     })
   }
 
-  openExternal(address: string): void {
-    if (!this.active || typeof address !== 'string' || address.length > 16 * 1024 ||
-      !/^https?:\/\//i.test(address) || /[\x00-\x20\x7f\\]/.test(address)) {
-      return
-    }
-    try {
-      const parsed = url.URL.parseURL(address)
-      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname &&
-        !parsed.username && !parsed.password) {
-        this.context().openLink(parsed.toString(), { appLinkingOnly: false }).catch(() => {})
+  copyText(id: number, text: string): void {
+    this.runNativeRequest(id, 'copyText', async () => {
+      if (typeof text !== 'string' || text.length > 640 * 1024) {
+        throw new Error('Invalid clipboard text')
       }
-    } catch {}
+      const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text)
+      await pasteboard.getSystemPasteboard().setData(data)
+      return undefined
+    }).catch(() => {})
+  }
+
+  openLink(id: number, address: string): void {
+    this.runNativeRequest(id, 'openLink', async () => {
+      if (typeof address !== 'string' || address.length > 16 * 1024 ||
+        !/^https?:\/\//i.test(address) || /[\x00-\x20\x7f\\]/.test(address)) {
+        throw new Error('Invalid external URL')
+      }
+      const parsed = url.URL.parseURL(address)
+      if (!parsed.hostname || parsed.username || parsed.password) {
+        throw new Error('Invalid external URL')
+      }
+      await this.context().openLink(parsed.toString(), { appLinkingOnly: false })
+      return undefined
+    }).catch(() => {})
+  }
+
+  scanPairing(id: number): void {
+    this.runNativeRequest(id, 'scanPairing', () => scanPairingCode(this.context())).catch(() => {})
   }
 
   back(): void {
@@ -101,26 +119,31 @@ export class HarmonyWebBridge {
 
   private queueCredential(
     id: number,
-    operation: CredentialOperation,
+    operation: NativeOperation,
     run: () => Promise<string | undefined>
   ): void {
+    const document = this.document
+    this.credentialWork = this.credentialWork.then(() => {
+      if (document === this.document) {
+        return this.runNativeRequest(id, operation, run)
+      }
+      return undefined
+    }).catch(() => {})
+  }
+
+  private async runNativeRequest(id: number, operation: NativeOperation, run: () => Promise<string | undefined>): Promise<void> {
     if (!this.active || !Number.isSafeInteger(id) || id < 1) {
       return
     }
     const document = this.document
-    this.credentialWork = this.credentialWork.then(async () => {
-      if (!this.active || document !== this.document) {
-        return
-      }
-      const result: CredentialResult = { id, operation, ok: false }
-      try {
-        result.value = await run()
-        result.ok = true
-      } catch {}
-      if (this.active && document === this.document) {
-        await this.evaluate(`window.orcaHarmonyCredential?.(${scriptValue(JSON.stringify(result))})`)
-      }
-    }).catch(() => {})
+    const result: NativeResult = { id, operation, ok: false }
+    try {
+      result.value = await run()
+      result.ok = true
+    } catch {}
+    if (this.active && document === this.document) {
+      await this.evaluate(`window.orcaHarmonyNativeResult?.(${scriptValue(JSON.stringify(result))})`)
+    }
   }
 
   private deliverSocketEvent(id: number, event: HarmonySocketEvent): void {

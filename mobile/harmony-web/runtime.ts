@@ -15,7 +15,7 @@ import type { HostStatusReply } from '../src/transport/hosts/host-status-reply-s
 import { connect } from '../src/transport/rpc/direct-rpc-connect'
 import { AUTH_REJECTED } from '../src/transport/rpc/rpc-client-authentication-retry'
 import type { RpcClient } from '../src/transport/rpc/rpc-client-contract'
-import { nativeCredential } from './native-credential'
+import { requestHarmonyNative } from './native-request'
 import { createHarmonySocket } from './native-websocket'
 
 export type HarmonyHost = {
@@ -90,7 +90,7 @@ function parseStoredCredential(raw: string): Credential | null {
 
 async function persistCredential({ id, endpoint, deviceToken, publicKeyB64 }: Credential) {
   try {
-    await nativeCredential('save', JSON.stringify([id, endpoint, deviceToken, publicKeyB64]))
+    await requestHarmonyNative('save', JSON.stringify([id, endpoint, deviceToken, publicKeyB64]))
   } catch {
     throw localized('Could not save the pairing on this device.', '无法在这台设备上保存配对。')
   }
@@ -241,7 +241,7 @@ export async function connectHarmonyHost(code: string): Promise<HarmonyHost> {
 export async function restoreHarmonyHost(): Promise<HarmonyHost | null> {
   let raw: string | null
   try {
-    raw = await nativeCredential('load')
+    raw = await requestHarmonyNative('load')
   } catch {
     throw localized('Could not read the saved pairing.', '无法读取已保存的配对。')
   }
@@ -261,7 +261,7 @@ export async function restoreHarmonyHost(): Promise<HarmonyHost | null> {
 
 export async function clearHarmonyHost(): Promise<void> {
   try {
-    await nativeCredential('clear')
+    await requestHarmonyNative('clear')
   } catch {
     throw localized('Could not remove the saved pairing.', '无法移除已保存的配对。')
   }

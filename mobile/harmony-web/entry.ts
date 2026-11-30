@@ -1,4 +1,5 @@
 import { PAIRING_INPUT_MAX_CHARACTERS } from '../../src/shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
+import { parsePairingCode } from '../src/pairing/pairing'
 import type { BridgeInitRoute } from '../src/mobile-web-shell/bridge/protocol/bridge-init-route'
 import {
   clearHarmonyHost,
@@ -7,16 +8,14 @@ import {
   type HarmonyHost
 } from './runtime'
 import { mountWorkspacePage, workspaceRoute, type WorkspacePage } from './workspace-page'
-import { harmonyNative } from './native-bridge'
+import { requestHarmonyNative } from './native-request'
+import { localize, pairingErrorMessage } from './picker-locale'
 
 declare global {
   interface Window {
     orcaHarmonyBack?: () => boolean
   }
 }
-
-const chinese = /^zh(?:-|$)/i.test(navigator.language)
-const localize = (english: string, zh: string): string => (chinese ? zh : english)
 
 function node<T extends HTMLElement>(id: string, ctor: new () => T): T
 function node(id: string): HTMLElement
@@ -28,33 +27,6 @@ function node(id: string, ctor: new () => HTMLElement = HTMLElement): HTMLElemen
   return element
 }
 
-if (chinese) {
-  document.documentElement.lang = 'zh-Hans'
-  const labels = {
-    restoring: '正在查找已配对的电脑…',
-    'pair-title': '配对电脑',
-    'pair-instructions':
-      '在电脑上的 Orca 中，打开「设置 → 移动端」并复制移动端配对链接。请将手机和电脑连接到同一网络，或连接到同一个 Tailnet。',
-    'pair-label': '移动端配对链接',
-    'pair-button': '配对',
-    'paired-title': '已配对的电脑',
-    'open-button': '打开工作区',
-    'forget-button': '忘记此电脑',
-    'retry-button': '重试已保存的连接',
-    'clear-button': '清除已保存的配对',
-    'workspace-loading': '正在打开工作区…',
-    'notice-close': '关闭',
-    'forget-title': '忘记此电脑？',
-    'forget-description': '要再次从这台手机连接，请在电脑上生成新的移动端配对链接。',
-    'cancel-forget': '取消',
-    'confirm-forget': '忘记电脑'
-  }
-  for (const [id, value] of Object.entries(labels)) {
-    node(id).textContent = value
-  }
-  node('host-view').setAttribute('aria-label', 'Orca 工作区')
-}
-
 const pairing = node('pairing')
 const paired = node('paired')
 const picker = node('picker')
@@ -64,6 +36,7 @@ const pickerError = node('picker-error')
 const form = node('pair-form', HTMLFormElement)
 const codeInput = node('pair-code', HTMLInputElement)
 const pairButton = node('pair-button', HTMLButtonElement)
+const scanButton = node('scan-button', HTMLButtonElement)
 const openButton = node('open-button', HTMLButtonElement)
 const forgetButton = node('forget-button', HTMLButtonElement)
 const clearButton = node('clear-button', HTMLButtonElement)
@@ -87,12 +60,6 @@ function error(message: string): void {
   pickerError.hidden = message === ''
 }
 
-function messageOf(cause: unknown): string {
-  return cause instanceof Error
-    ? cause.message
-    : localize('Orca could not connect to the computer.', 'Orca 无法连接到电脑。')
-}
-
 function updatePicker(): void {
   restoring.hidden = !busy || !pairing.hidden || !paired.hidden
   if (!busy) {
@@ -104,7 +71,14 @@ function updatePicker(): void {
       node('host-endpoint').textContent = connection.host.endpoint
     }
   }
-  for (const button of [pairButton, openButton, forgetButton, retryButton, clearButton]) {
+  for (const button of [
+    pairButton,
+    scanButton,
+    openButton,
+    forgetButton,
+    retryButton,
+    clearButton
+  ]) {
     button.disabled = busy
   }
   codeInput.readOnly = busy
@@ -177,14 +151,9 @@ function openWorkspace(route: BridgeInitRoute): void {
       openButton.focus()
     },
     onExternalLink: (url) => {
-      try {
-        if (!/^https?:\/\//i.test(url)) {
-          throw new Error('Unsupported external link')
-        }
-        harmonyNative().openExternal(url)
-      } catch {
+      void requestHarmonyNative('openLink', url).catch(() => {
         showNotice(localize('This link could not open on HarmonyOS.', '鸿蒙版无法打开此链接。'))
-      }
+      })
     }
   })
 }
@@ -212,7 +181,7 @@ async function restore(): Promise<void> {
     restoreFailed = false
   } catch (cause) {
     restoreFailed = true
-    error(messageOf(cause))
+    error(pairingErrorMessage(cause))
   } finally {
     busy = false
     updatePicker()
@@ -237,7 +206,7 @@ async function pair(): Promise<void> {
     connection = await connectHarmonyHost(codeInput.value)
     codeInput.value = ''
   } catch (cause) {
-    error(messageOf(cause))
+    error(pairingErrorMessage(cause))
     codeInput.setAttribute('aria-invalid', 'true')
   } finally {
     window.clearTimeout(progress)
@@ -262,17 +231,52 @@ async function forget(): Promise<void> {
     codeInput.value = ''
     codeInput.removeAttribute('aria-invalid')
   } catch (cause) {
-    error(messageOf(cause))
+    error(pairingErrorMessage(cause))
   } finally {
     busy = false
     showPicker()
   }
 }
 
+async function scan(): Promise<void> {
+  if (busy) {
+    return
+  }
+  busy = true
+  error('')
+  updatePicker()
+  try {
+    const code = await requestHarmonyNative('scanPairing')
+    if (code === null) {
+      return
+    }
+    const offer = parsePairingCode(code)
+    if (!offer || offer.scope === 'runtime') {
+      error(localize('Scan an Orca mobile pairing QR code.', '请扫描 Orca 移动端配对二维码。'))
+      return
+    }
+    codeInput.value = code.trim()
+    codeInput.removeAttribute('aria-invalid')
+  } catch {
+    error(
+      localize(
+        'Could not scan the QR code. Paste the pairing link instead.',
+        '无法扫描二维码，请粘贴配对链接。'
+      )
+    )
+    return
+  } finally {
+    busy = false
+    updatePicker()
+  }
+  pairButton.focus()
+}
+
 form.addEventListener('submit', (event) => {
   event.preventDefault()
   void pair()
 })
+scanButton.addEventListener('click', () => void scan())
 codeInput.addEventListener('input', () => {
   codeInput.removeAttribute('aria-invalid')
   error('')

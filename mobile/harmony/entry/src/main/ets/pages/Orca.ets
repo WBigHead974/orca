@@ -49,7 +49,7 @@ struct Orca {
           object: this.bridge,
           name: 'OrcaHarmonyNative',
           methodList: ['socketOpen', 'socketSend', 'socketClose', 'loadCredential', 'saveCredential',
-            'clearCredential', 'openExternal'],
+            'clearCredential', 'copyText', 'openLink', 'scanPairing'],
           controller: this.controller,
           permission: PROXY_PERMISSION
         })

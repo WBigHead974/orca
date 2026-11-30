@@ -1,8 +1,14 @@
-export type HarmonyCredentialOperation = 'load' | 'save' | 'clear'
+export type HarmonyNativeOperation =
+  | 'load'
+  | 'save'
+  | 'clear'
+  | 'copyText'
+  | 'openLink'
+  | 'scanPairing'
 
-export type HarmonyCredentialResult = {
+export type HarmonyNativeResult = {
   id: number
-  operation: HarmonyCredentialOperation
+  operation: HarmonyNativeOperation
   ok: boolean
   value?: string
 }
@@ -19,13 +25,15 @@ export type HarmonyNative = {
   loadCredential(id: number): void
   saveCredential(id: number, value: string): void
   clearCredential(id: number): void
-  openExternal(url: string): void
+  copyText(id: number, text: string): void
+  openLink(id: number, url: string): void
+  scanPairing(id: number): void
 }
 
 declare global {
   interface Window {
     OrcaHarmonyNative?: HarmonyNative
-    orcaHarmonyCredential?: (result: HarmonyCredentialResult) => void
+    orcaHarmonyNativeResult?: (result: HarmonyNativeResult) => void
     orcaHarmonySocketEvent?: (id: number, event: HarmonySocketEvent) => void
   }
 }

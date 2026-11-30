@@ -7,7 +7,11 @@ import {
 import type { BridgeColorScheme } from '../src/mobile-web-shell/bridge/protocol/bridge-envelope'
 import type { BridgeInitRoute } from '../src/mobile-web-shell/bridge/protocol/bridge-init-route'
 import { BridgeInitRouteSchema } from '../src/mobile-web-shell/bridge/protocol/bridge-init-route'
-import { storageReadParamsSchema } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-native-verbs'
+import {
+  clipboardWriteParamsSchema,
+  linkOpenParamsSchema,
+  storageReadParamsSchema
+} from '../src/mobile-web-shell/bridge/native-capabilities/bridge-native-verbs'
 import { BRIDGE_SCREENCAST_BINARY_GRANT } from '../src/mobile-web-shell/bridge/screencast/bridge-screencast-grant'
 import {
   matchesRoutePattern,
@@ -21,6 +25,7 @@ import {
   PAGE_STORAGE_MAX_VALUE_CHARS
 } from '../src/mobile-web-shell/page-storage/page-storage-keys'
 import type { HarmonyHost } from './runtime'
+import { requestHarmonyNative } from './native-request'
 
 declare const ORCA_HARMONY_BUILD_ID: string
 declare const ORCA_HARMONY_PAGE_ORIGIN: string
@@ -29,7 +34,14 @@ declare const ORCA_HARMONY_PAGE_ROUTES: readonly MobileWebPageRoute[]
 const PAGE_STARTUP_TIMEOUT = 15_000
 const STORAGE_PREFIX = 'orca:harmony:page:'
 const STORAGE_READ = 'native.storage.read'
-const supported = new Set(['navigate', 'storage', 'externalLink', BRIDGE_SCREENCAST_BINARY_GRANT])
+const supported = new Set([
+  'navigate',
+  'storage',
+  'externalLink',
+  BRIDGE_SCREENCAST_BINARY_GRANT,
+  'native.clipboard.write',
+  'native.link.open'
+])
 const pageRoutes = ORCA_HARMONY_PAGE_ROUTES.map((route) => ({
   ...route,
   grants: route.grants.filter((grant) => supported.has(grant)),
@@ -94,7 +106,12 @@ export function mountWorkspacePage(args: {
     sessionId: crypto.randomUUID(),
     route,
     colorScheme: colorScheme(),
-    shellGrants: [BRIDGE_FAULT_GRANT, BRIDGE_RPC_ENVELOPE_GRANT, BRIDGE_LONG_EXTERNAL_LINK_GRANT],
+    shellGrants: [
+      BRIDGE_FAULT_GRANT,
+      BRIDGE_RPC_ENVELOPE_GRANT,
+      BRIDGE_LONG_EXTERNAL_LINK_GRANT,
+      'native.link.open'
+    ],
     sessionEstablished: false,
     host,
     readHostStatus: connection.readStatus,
@@ -122,6 +139,19 @@ export function mountWorkspacePage(args: {
       }
     },
     serveNativeVerb: async (verb, params) => {
+      if (verb === 'native.clipboard.write') {
+        const { value } = clipboardWriteParamsSchema.parse(params)
+        await requestHarmonyNative('copyText', value)
+        return { written: true }
+      }
+      if (verb === 'native.link.open') {
+        const { url } = linkOpenParamsSchema.parse(params)
+        const opened = await requestHarmonyNative('openLink', url).then(
+          () => true,
+          () => false
+        )
+        return { opened }
+      }
       if (verb !== STORAGE_READ || !view.ownsHostArea) {
         throw new Error('Unavailable on HarmonyOS')
       }

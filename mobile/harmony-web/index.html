@@ -24,8 +24,8 @@
         <section id="pairing" class="surface" aria-labelledby="pair-title" hidden>
           <h1 id="pair-title">Pair with a computer</h1>
           <p id="pair-instructions">
-            In Orca on your computer, open Settings → Mobile and copy the mobile pairing link. Keep
-            your phone and computer on the same network, or connect both to your Tailnet.
+            In Orca on your computer, open Settings → Mobile to find the QR code and pairing link.
+            Keep your phone and computer on the same network, or connect both to your Tailnet.
           </p>
           <form id="pair-form" autocomplete="off">
             <label id="pair-label" for="pair-code">Mobile pairing link</label>
@@ -40,6 +40,7 @@
               aria-describedby="pair-instructions picker-error"
             />
             <button id="pair-button" type="submit">Pair</button>
+            <button id="scan-button" class="secondary" type="button">Scan QR code</button>
           </form>
         </section>
         <section id="paired" class="surface" aria-labelledby="paired-title" hidden>

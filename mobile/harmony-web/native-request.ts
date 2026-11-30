@@ -1,23 +1,23 @@
-import { harmonyNative, type HarmonyCredentialOperation } from './native-bridge'
+import { harmonyNative, type HarmonyNativeOperation } from './native-bridge'
 
 const pending = new Map<
   number,
   {
-    operation: HarmonyCredentialOperation
+    operation: HarmonyNativeOperation
     complete: (ok: boolean, value?: string) => void
   }
 >()
 let nextRequestId = 0
 
-window.orcaHarmonyCredential = ({ id, operation, ok, value }) => {
+window.orcaHarmonyNativeResult = ({ id, operation, ok, value }) => {
   const request = pending.get(id)
   if (request?.operation === operation) {
     request.complete(ok, value)
   }
 }
 
-export function nativeCredential(
-  operation: HarmonyCredentialOperation,
+export function requestHarmonyNative(
+  operation: HarmonyNativeOperation,
   value = ''
 ): Promise<string | null> {
   return new Promise((resolve, reject) => {
@@ -28,10 +28,10 @@ export function nativeCredential(
       if (ok) {
         resolve(storedValue ?? null)
       } else {
-        reject(new Error('Secure credential storage is unavailable'))
+        reject(new Error(`HarmonyOS native operation failed: ${operation}`))
       }
     }
-    const timer = setTimeout(() => complete(false), 10_000)
+    const timer = setTimeout(() => complete(false), operation === 'scanPairing' ? 300_000 : 10_000)
     pending.set(id, { operation, complete })
     try {
       const native = harmonyNative()
@@ -44,6 +44,15 @@ export function nativeCredential(
           break
         case 'clear':
           native.clearCredential(id)
+          break
+        case 'copyText':
+          native.copyText(id, value)
+          break
+        case 'openLink':
+          native.openLink(id, value)
+          break
+        case 'scanPairing':
+          native.scanPairing(id)
           break
       }
     } catch {
