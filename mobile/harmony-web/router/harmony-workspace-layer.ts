@@ -1,7 +1,7 @@
+import { subscribeMobileUiLanguage, translate } from '../../src/i18n/mobile-i18n'
 import { openExternalLink } from '../adapters/harmony-external-link'
-import { localize, pairingErrorMessage } from '../picker-locale'
 import { node } from '../picker-elements'
-import { openHarmonyWorkspaceHost } from '../runtime'
+import { harmonyConnectionErrorMessage, openHarmonyWorkspaceHost } from '../runtime'
 import { mountWorkspacePage, workspaceRoute } from '../workspace-page'
 import { resolveHarmonyRoute } from './harmony-route'
 import type { HarmonyRouteEntry, HarmonyRouter } from './harmony-router'
@@ -14,19 +14,32 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
   const loading = node('workspace-loading')
   const notice = node('workspace-notice')
   const noticeText = node('notice-text')
+  const noticeClose = node('notice-close')
+  let noticeLabel: (() => string) | undefined
   let closePage: (() => void) | undefined
   let sendPageBack: (() => boolean) | undefined
+
+  function translateWorkspaceChrome(): void {
+    layer.setAttribute('aria-label', translate('harmony.workspace.title', 'Orca workspaces'))
+    loading.textContent = translate('harmony.workspace.opening', 'Opening workspaces…')
+    noticeClose.textContent = translate('common.close', 'Close')
+    if (noticeLabel) {
+      noticeText.textContent = noticeLabel()
+    }
+  }
 
   function dismissNotice(): boolean {
     if (notice.hidden) {
       return false
     }
     notice.hidden = true
+    noticeLabel = undefined
     return true
   }
 
-  function showNotice(text: string): void {
-    noticeText.textContent = text
+  function showNotice(label: () => string): void {
+    noticeLabel = label
+    noticeText.textContent = label()
     notice.hidden = false
   }
 
@@ -38,6 +51,8 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
     layer.hidden = false
     loading.hidden = false
     dismissNotice()
+    translateWorkspaceChrome()
+    const stopTranslating = subscribeMobileUiLanguage(translateWorkspaceChrome)
     const fail = (message: string) => {
       if (!cancelled && isCurrent()) {
         router.back()
@@ -66,8 +81,11 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
                 (next.kind === 'workspace' && next.hostId !== entry.hostId) ||
                 (next.pathname.startsWith('/h/') && next.params.hostId !== entry.hostId)
               ) {
-                showNotice(
-                  localize('This screen is unavailable on HarmonyOS.', '此页面暂未在鸿蒙版提供。')
+                showNotice(() =>
+                  translate(
+                    'harmony.shell.screenUnavailable',
+                    'This screen is unavailable on HarmonyOS.'
+                  )
                 )
                 return
               }
@@ -83,14 +101,19 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
             },
             onFault: () => {
               queueMicrotask(() =>
-                fail(localize('Workspaces could not open. Try again.', '无法打开工作区，请重试。'))
+                fail(
+                  translate('harmony.workspace.openFailed', 'Workspaces could not open. Try again.')
+                )
               )
             },
             onExternalLink(url) {
               void openExternalLink(url).then((opened) => {
                 if (!opened && isCurrent()) {
-                  showNotice(
-                    localize('This link could not open on HarmonyOS.', '鸿蒙版无法打开此链接。')
+                  showNotice(() =>
+                    translate(
+                      'settings.aboutScreen.openLinkFailed',
+                      'Could not open the link. Try again.'
+                    )
                   )
                 }
               })
@@ -106,10 +129,11 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
           throw error
         }
       })
-      .catch((error: unknown) => fail(pairingErrorMessage(error)))
+      .catch((error: unknown) => fail(harmonyConnectionErrorMessage(error)))
 
     return () => {
       cancelled = true
+      stopTranslating()
       sendPageBack = undefined
       closePage?.()
       closePage = undefined
@@ -118,6 +142,6 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
     }
   }
 
-  node('notice-close').addEventListener('click', dismissNotice)
+  noticeClose.addEventListener('click', dismissNotice)
   return { open, dismissNotice, back: () => sendPageBack?.() ?? false }
 }

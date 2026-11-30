@@ -48,6 +48,7 @@ export const LOCALIZATION_SURFACES = {
     localesDir: path.join('mobile', 'src', 'i18n', 'locales'),
     sourceRoots: [
       path.join('mobile', 'app'),
+      path.join('mobile', 'harmony-web'),
       path.join('mobile', 'src'),
       path.join('mobile', 'web-entry'),
       // Shared copy helpers the phone draws, so its catalog keeps their plural families.

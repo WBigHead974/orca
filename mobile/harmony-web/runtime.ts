@@ -1,11 +1,11 @@
 import {
   loadHostCatalog,
-  removeHost,
   resolvePairingHostIdentity,
   savePairedHost
 } from '../src/host-catalog/host-store'
-import type { HostCatalogEntry, HostProfile } from '../src/host-catalog/host-profile'
+import type { HostProfile } from '../src/host-catalog/host-profile'
 import { readStoredHostProfilesForMutation } from '../src/host-catalog/host-metadata-store'
+import { translate } from '../src/i18n/mobile-i18n'
 import { classifyRemotePairingHostname } from '../../src/shared/remote-runtime/pairing/remote-pairing-address'
 import type { BridgeInitHost } from '../src/mobile-web-shell/bridge/protocol/bridge-envelope'
 import { parsePairingCode } from '../src/pairing/pairing'
@@ -21,8 +21,12 @@ import type { RpcClient } from '../src/transport/rpc/rpc-client-contract'
 import { requestHarmonyNative } from './native-request'
 import { createHarmonySocket } from './native-websocket'
 import { validateHarmonyCredential } from './pairing-credential'
-import { migrateLegacyPairing } from './adapters/harmony-legacy-migration'
-import { processDeviceStore, startDeviceStore } from './adapters/harmony-device-store'
+import {
+  clearBlockedLegacyPairing,
+  isHarmonyLegacyPairingBlocked,
+  migrateLegacyPairing
+} from './adapters/harmony-legacy-migration'
+import { startDeviceStore } from './adapters/harmony-device-store'
 import {
   readHostDeviceToken,
   writeHostDeviceToken
@@ -42,12 +46,52 @@ export type HarmonyHost = {
   subscribeStatus: (listener: () => void) => () => void
 }
 
+export { isHarmonyLegacyPairingBlocked }
+
 const CONNECTION_TIMEOUT_MS = 22_000
 
-class HarmonyError extends Error {}
+const connectionErrorCopy = {
+  phoneUpdate: () =>
+    translate('harmony.connection.phoneUpdate', 'Update Orca on this phone to connect.'),
+  hostUpdate: () =>
+    translate('harmony.connection.hostUpdate', 'Update Orca on the paired host to connect.'),
+  pairingRefused: () =>
+    translate(
+      'harmony.connection.pairingRefused',
+      'Pairing was refused. Create a new mobile pairing link.'
+    ),
+  unreachable: () =>
+    translate(
+      'harmony.connection.unreachable',
+      'Could not reach the Orca host. Check the address and network, then retry.'
+    ),
+  invalidLink: () =>
+    translate('harmony.connection.invalidLink', 'Enter an Orca mobile pairing link.'),
+  invalidDirectAddress: () =>
+    translate(
+      'harmony.connection.invalidDirectAddress',
+      'Use a pairing link with a reachable direct address.'
+    ),
+  saveFailed: () =>
+    translate('harmony.connection.saveFailed', 'Could not save the pairing on this device.'),
+  readFailed: () => translate('harmony.connection.readFailed', 'Could not read the saved pairing.'),
+  clearLegacyFailed: () =>
+    translate('harmony.startup.clearLegacyFailed', 'Could not clear the saved pairing. Try again.')
+}
 
-function localized(english: string, chinese: string): HarmonyError {
-  return new HarmonyError(navigator.language.toLowerCase().startsWith('zh') ? chinese : english)
+class HarmonyConnectionError extends Error {
+  constructor(readonly reason: keyof typeof connectionErrorCopy) {
+    super(reason)
+  }
+}
+
+export function harmonyConnectionErrorMessage(cause: unknown): string {
+  if (isHarmonyLegacyPairingBlocked(cause)) {
+    return translate('harmony.startup.legacyBlocked', 'Could not import the saved pairing.')
+  }
+  return cause instanceof HarmonyConnectionError
+    ? connectionErrorCopy[cause.reason]()
+    : translate('harmony.connection.failed', 'Orca could not connect to the computer.')
 }
 
 function checkHostCompatibility(status: HostStatusReply | null): HostStatusReply {
@@ -59,9 +103,9 @@ function checkHostCompatibility(status: HostStatusReply | null): HostStatusReply
     return status
   }
   if (compat.kind === 'blocked' && compat.reason === 'mobile-too-old') {
-    throw localized('Update Orca on this phone to connect.', '请更新手机上的 Orca 后再连接。')
+    throw new HarmonyConnectionError('phoneUpdate')
   }
-  throw localized('Update Orca on the paired host to connect.', '请更新主机上的 Orca 后再连接。')
+  throw new HarmonyConnectionError('hostUpdate')
 }
 
 async function readCompatibleStatus(client: RpcClient): Promise<HostStatusReply> {
@@ -79,28 +123,19 @@ async function readCompatibleStatus(client: RpcClient): Promise<HostStatusReply>
       client.getState() === 'auth-failed' ||
       (error instanceof Error && error.message === AUTH_REJECTED)
     ) {
-      throw localized(
-        'Pairing was refused. Create a new mobile pairing link.',
-        '配对被拒绝。请生成新的移动端配对链接。'
-      )
+      throw new HarmonyConnectionError('pairingRefused')
     }
-    if (error instanceof HarmonyError) {
+    if (error instanceof HarmonyConnectionError) {
       throw error
     }
-    throw localized(
-      'Could not reach the Orca host. Check the address and network, then retry.',
-      '无法连接 Orca 主机。请检查地址和网络后重试。'
-    )
+    throw new HarmonyConnectionError('unreachable')
   }
 }
 
 async function connectPairedHost(profile: HostProfile): Promise<HarmonyHost> {
   const acquisition = {}
   const { client, clientId } = await acquireHarmonyHostClient(profile, acquisition).catch(() => {
-    throw localized(
-      'Could not reach the Orca host. Check the address and network, then retry.',
-      '无法连接 Orca 主机。请检查地址和网络后重试。'
-    )
+    throw new HarmonyConnectionError('unreachable')
   })
   const release = () => releaseHarmonyHostClient(profile, acquisition)
   try {
@@ -171,7 +206,7 @@ function openedHost(
 export async function connectHarmonyHost(code: string): Promise<string> {
   const offer = parsePairingCode(code)
   if (!offer || offer.scope === 'runtime') {
-    throw localized('Enter an Orca mobile pairing link.', '请输入 Orca 移动端配对链接。')
+    throw new HarmonyConnectionError('invalidLink')
   }
   const identity = await resolvePairingHostIdentity(offer.publicKeyB64, crypto.randomUUID())
   const credential = validateHarmonyCredential({
@@ -181,10 +216,7 @@ export async function connectHarmonyHost(code: string): Promise<string> {
     publicKeyB64: offer.publicKeyB64
   })
   if (!credential) {
-    throw localized(
-      'Use a pairing link with a reachable direct address.',
-      '请使用包含可直连主机地址的配对链接。'
-    )
+    throw new HarmonyConnectionError('invalidDirectAddress')
   }
   const candidate = createStableLogicalRpcClient(
     connect(credential.endpoint, credential.deviceToken, credential.publicKeyB64, {
@@ -215,7 +247,7 @@ export async function connectHarmonyHost(code: string): Promise<string> {
     try {
       await savePairedHost(profile)
     } catch {
-      throw localized('Could not save the pairing on this device.', '无法在这台设备上保存配对。')
+      throw new HarmonyConnectionError('saveFailed')
     }
   } finally {
     candidate.close()
@@ -224,44 +256,41 @@ export async function connectHarmonyHost(code: string): Promise<string> {
   return profile.id
 }
 
-export async function restoreHarmonyCatalog(): Promise<HostCatalogEntry[]> {
+const legacyPairingStore = {
+  readLegacy: () => requestHarmonyNative('readLegacyPairingCredential'),
+  async removeLegacy() {
+    await requestHarmonyNative('deleteLegacyPairingCredential')
+  },
+  readToken: readHostDeviceToken,
+  writeToken: writeHostDeviceToken
+}
+
+export async function clearBlockedHarmonyLegacyPairing(): Promise<void> {
   try {
-    await migrateLegacyPairing({
-      readLegacy: () => requestHarmonyNative('readLegacyPairingCredential'),
-      removeLegacy: async () => {
-        await requestHarmonyNative('deleteLegacyPairingCredential')
-      },
-      readToken: readHostDeviceToken,
-      writeToken: writeHostDeviceToken
-    })
+    await clearBlockedLegacyPairing(legacyPairingStore)
+  } catch {
+    throw new HarmonyConnectionError('clearLegacyFailed')
+  }
+}
+
+export async function restoreHarmonyCatalog(): Promise<void> {
+  try {
+    await migrateLegacyPairing(legacyPairingStore)
     await readStoredHostProfilesForMutation()
     startDeviceStore()
-    return await loadHostCatalog()
-  } catch {
-    throw localized('Could not read the saved pairing.', '无法读取已保存的配对。')
+    await loadHostCatalog()
+  } catch (cause) {
+    if (isHarmonyLegacyPairingBlocked(cause)) {
+      throw cause
+    }
+    throw new HarmonyConnectionError('readFailed')
   }
 }
 
 export async function openHarmonyWorkspaceHost(hostId: string): Promise<HarmonyHost> {
   const entry = (await loadHostCatalog()).find(({ id }) => id === hostId)
   if (!entry?.profile) {
-    throw localized('Could not read the saved pairing.', '无法读取已保存的配对。')
+    throw new HarmonyConnectionError('readFailed')
   }
   return connectPairedHost(entry.profile)
-}
-
-export async function clearHarmonyHost(hostId: string | null): Promise<void> {
-  try {
-    if (hostId === null) {
-      await requestHarmonyNative('deleteLegacyPairingCredential')
-      return
-    }
-    await removeHost(hostId)
-    forgetHarmonyHostClient(hostId)
-    const store = processDeviceStore()
-    store.fenceHostCache(hostId, true)
-    void store.wipeHost(hostId).catch(() => undefined)
-  } catch {
-    throw localized('Could not remove the saved pairing.', '无法移除已保存的配对。')
-  }
 }

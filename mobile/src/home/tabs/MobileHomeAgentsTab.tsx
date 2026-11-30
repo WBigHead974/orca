@@ -1,12 +1,6 @@
 import { CheckCheck, Ellipsis, SquareTerminal, Trash2, WifiOff } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  View,
-  type HostInstance
-} from 'react-native'
+import { ActivityIndicator, View, type HostInstance } from 'react-native'
 import {
   agentListRowsIn,
   buildAgentList,
@@ -15,6 +9,7 @@ import {
 } from '../../agents/agent-list-model'
 import { loadAgentListView, saveAgentListView } from '../../agents/agent-list-preferences'
 import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
+import { MobileRefreshScrollView } from '../../components/list/MobileRefreshScrollView'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -62,7 +57,6 @@ export function MobileHomeAgentsTab(props: {
   const [pickedHost, setPickedHost] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [barHeight, setBarHeight] = useState(0)
-  const [refreshing, setRefreshing] = useState(false)
   const moreRef = useRef<HostInstance>(null)
   const { onBarHeightChange } = props
   const onBarHeight = useCallback(
@@ -88,10 +82,6 @@ export function MobileHomeAgentsTab(props: {
   const clearSection = (section: AgentListSection) => {
     const rows = agentListRowsIn([section]).filter((row) => row.clearable)
     return rows.length > 0 ? () => props.handlers.onClear(rows) : undefined
-  }
-  const pullToRefresh = () => {
-    setRefreshing(true)
-    void data.refreshAgents().finally(() => setRefreshing(false))
   }
   const setView = (next: typeof view) => {
     stored.setValue(next)
@@ -206,7 +196,7 @@ export function MobileHomeAgentsTab(props: {
           />
         }
       />
-      <ScrollView
+      <MobileRefreshScrollView
         contentContainerStyle={[
           styles.content,
           { paddingBottom: barHeight + spacing.sm },
@@ -214,17 +204,10 @@ export function MobileHomeAgentsTab(props: {
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={pullToRefresh}
-            tintColor={colors.textSecondary}
-            colors={[colors.textSecondary]}
-          />
-        }
+        onRefresh={data.refreshAgents}
       >
         {body}
-      </ScrollView>
+      </MobileRefreshScrollView>
       {props.active ? (
         <MobileHomeAgentsBottomBar
           query={query}

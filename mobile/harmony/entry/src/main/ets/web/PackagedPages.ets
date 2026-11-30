@@ -16,6 +16,7 @@ const SHELL_FILES = new Map<string, string>([
 ])
 
 const ASSET_NAME = /^\/assets\/[0-9a-f]{16}\.(?:js|css|png|jpg|jpeg|gif|webp|svg|woff2)$/
+const SHELL_ASSET_NAME = /^\/harmony-assets\/[A-Z0-9]{8}\.(?:js|css|png|jpg|jpeg|gif|webp|svg|woff2)$/
 const MIME_TYPES = new Map<string, string>([
   ['html', 'text/html'],
   ['js', 'text/javascript'],
@@ -58,7 +59,8 @@ export function servePackagedPage(
     contentPolicy = MOBILE_CSP
   } else if (!request.isMainFrame()) {
     if (url.startsWith(`${SHELL_ORIGIN}/`)) {
-      file = SHELL_FILES.get(url.slice(SHELL_ORIGIN.length))
+      const path = url.slice(SHELL_ORIGIN.length)
+      file = SHELL_FILES.get(path) ?? (SHELL_ASSET_NAME.test(path) ? path.slice(1) : undefined)
     } else if (url.startsWith(`${MOBILE_ORIGIN}/`)) {
       const path = url.slice(MOBILE_ORIGIN.length)
       if (path === '/page-channel.js' || ASSET_NAME.test(path)) {

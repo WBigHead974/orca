@@ -8357,5 +8357,43 @@
     "hostUnavailable": "無法連線到那台電腦",
     "cloneAccessFailed": "找不到此儲存庫，或它是私人的。請在 {{host}} 上登入 {{service}} 後重試。",
     "cloneFailedLine": "無法複製 {{name}}。"
+  },
+  "harmony": {
+    "shell": {
+      "terminalKeys": "終端機按鍵",
+      "gettingStarted": "快速入門",
+      "networkChecks": "請確認電腦上的 Orca 正在執行，且兩台裝置已連上相同的網路或 Tailnet。",
+      "screenUnavailable": "HarmonyOS 版目前不支援此畫面。",
+      "loadingComputers": "正在載入電腦…",
+      "noPairedComputers": "沒有可用的已配對電腦。",
+      "loadComputersFailed": "無法載入已配對的電腦。",
+      "computerName": "電腦名稱",
+      "loadingComputer": "正在載入電腦…",
+      "computerUnpaired": "這台電腦已解除配對。"
+    },
+    "workspace": {
+      "title": "Orca 工作區",
+      "opening": "正在開啟工作區…",
+      "openFailed": "無法開啟工作區，請重試。"
+    },
+    "connection": {
+      "phoneUpdate": "請更新手機上的 Orca 後再連線。",
+      "hostUpdate": "請更新主機上的 Orca 後再連線。",
+      "pairingRefused": "配對遭拒。請產生新的行動端配對連結。",
+      "unreachable": "無法連線到 Orca 主機。請檢查位址和網路後重試。",
+      "invalidLink": "請輸入 Orca 行動端配對連結。",
+      "invalidDirectAddress": "請使用含有可直接連線位址的配對連結。",
+      "saveFailed": "無法在這台裝置上儲存配對。",
+      "readFailed": "無法讀取已儲存的配對。",
+      "failed": "Orca 無法連線到電腦。"
+    },
+    "startup": {
+      "loading": "正在載入…",
+      "legacyBlocked": "無法匯入已儲存的配對。",
+      "clearLegacy": "清除已儲存的配對",
+      "clearLegacyTitle": "清除已儲存的配對？",
+      "clearLegacyMessage": "你需要新的行動端配對連結，才能重新連線到這台電腦。",
+      "clearLegacyFailed": "無法清除已儲存的配對，請重試。"
+    }
   }
 }

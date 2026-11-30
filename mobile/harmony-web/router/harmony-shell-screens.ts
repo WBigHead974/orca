@@ -7,61 +7,34 @@ import { readOfferedHostIds } from '../../src/new-workspace/new-workspace-overla
 import { displayHostEndpoint } from '../../src/transport/hosts/host-endpoint'
 import { resolveHostEndpointEdit } from '../../src/transport/hosts/host-endpoint-edit'
 import { openExternalLink } from '../adapters/harmony-external-link'
-import { localize } from '../picker-locale'
 import type { HarmonyRouteEntry, HarmonyRouter } from './harmony-router'
+import { button, paragraph, screenError, status, textField } from './harmony-shell-screen-elements'
 
 type ShellScreenOptions = { onHostSaved?: (hostId: string, endpointChanged: boolean) => void }
 
-const settingsMenu = [
-  ['/appearance-settings', localize('Appearance', '外观')],
-  ['/notifications', localize('Notifications', '通知')],
-  ['/voice-settings', localize('Voice', '语音')],
-  ['/terminal-settings', localize('Terminal', '终端')],
-  ['/native-chat-settings', localize('Chat', '聊天')],
-  ['/browser-settings', localize('Browser', '浏览器')],
-  ['/troubleshoot', localize('Troubleshooting', '故障排查')],
-  ['/about', localize('About', '关于')]
-] as const
+const settingsMenu: Readonly<Record<string, () => string>> = {
+  '/appearance-settings': () => translate('settings.menuItems.appearance', 'Appearance'),
+  '/notifications': () => translate('settings.menuItems.notifications', 'Notifications'),
+  '/voice-settings': () => translate('settings.menuItems.voice', 'Voice'),
+  '/terminal-settings': () => translate('settings.menuItems.terminal', 'Terminal'),
+  '/native-chat-settings': () => translate('settings.menuItems.chat', 'Chat'),
+  '/browser-settings': () => translate('settings.menuItems.browser', 'Browser'),
+  '/troubleshoot': () => translate('settings.menuItems.troubleshooting', 'Troubleshooting'),
+  '/about': () => translate('settings.menuItems.about', 'About')
+}
 
-const settingsTitles = new Map<string, string>([
+const screenTitles: Readonly<Record<string, () => string>> = {
   ...settingsMenu,
-  ['/settings', localize('Settings', '设置')],
-  ['/new-workspace', localize('New workspace on', '选择创建工作区的电脑')],
-  ['/terminal-font-settings', localize('Terminal font', '终端字体')],
-  ['/terminal-keys', localize('Terminal keys', '终端按键')],
-  ['/troubleshoot-issue', localize('Troubleshooting', '故障排查')],
-  ['/connection-log', localize('Connection log', '连接日志')],
-  ['/mobile-onboarding', localize('Getting started', '快速入门')],
-  ['/notification-opt-in', localize('Notifications', '通知')]
-])
-
-function paragraph(text: string, className = ''): HTMLParagraphElement {
-  const node = document.createElement('p')
-  node.textContent = text
-  node.className = className
-  return node
-}
-
-function button(label: string, action: () => void): HTMLButtonElement {
-  const node = document.createElement('button')
-  node.type = 'button'
-  node.className = 'secondary'
-  node.textContent = label
-  node.addEventListener('click', action)
-  return node
-}
-
-function status(text: string): HTMLParagraphElement {
-  const node = paragraph(text, 'host-endpoint')
-  node.setAttribute('role', 'status')
-  return node
-}
-
-function screenError(): HTMLParagraphElement {
-  const node = paragraph('', 'error')
-  node.setAttribute('role', 'alert')
-  node.hidden = true
-  return node
+  '/settings': () => translate('common.settings', 'Settings'),
+  '/new-workspace': () => translate('newWorkspace.hostPicker.newWorkspaceOn', 'New workspace on'),
+  '/terminal-font-settings': () =>
+    translate('app.terminalSettings.fontPickerTitle', 'Terminal font'),
+  '/terminal-keys': () => translate('harmony.shell.terminalKeys', 'Terminal keys'),
+  '/troubleshoot-issue': () => translate('diagnostics.troubleshootView.title', 'Troubleshooting'),
+  '/connection-log': () =>
+    translate('diagnostics.connectionDiagnosticsView.connectionLog', 'Connection log'),
+  '/mobile-onboarding': () => translate('harmony.shell.gettingStarted', 'Getting started'),
+  '/notification-opt-in': () => translate('settings.menuItems.notifications', 'Notifications')
 }
 
 function externalButton(
@@ -72,7 +45,10 @@ function externalButton(
   return button(label, async () => {
     error.hidden = true
     if (!(await openExternalLink(url))) {
-      error.textContent = localize('Could not open the link. Try again.', '无法打开链接，请重试。')
+      error.textContent = translate(
+        'settings.aboutScreen.openLinkFailed',
+        'Could not open the link. Try again.'
+      )
       error.hidden = false
     }
   })
@@ -81,39 +57,48 @@ function externalButton(
 function showSettings(panel: HTMLElement, pathname: string, router: HarmonyRouter): void {
   const error = screenError()
   const support = () =>
-    externalButton(localize('Support', '支持'), 'https://github.com/stablyai/orca/issues', error)
+    externalButton(
+      translate('settings.menuScreen.support', 'Support'),
+      'https://github.com/stablyai/orca/issues',
+      error
+    )
 
   switch (pathname) {
     case '/settings':
       panel.append(
-        ...settingsMenu.map(([route, label]) => button(label, () => router.push(route))),
-        externalButton(localize('Privacy policy', '隐私政策'), 'https://orca.dev/privacy', error),
+        ...Object.entries(settingsMenu).map(([route, label]) =>
+          button(label(), () => router.push(route))
+        ),
+        externalButton(
+          translate('settings.menuScreen.privacyPolicy', 'Privacy policy'),
+          'https://orca.dev/privacy',
+          error
+        ),
         support(),
         error
       )
       break
     case '/about':
       panel.append(
-        externalButton(localize('Orca website', 'Orca 网站'), 'https://orca.dev', error),
         externalButton(
-          localize('Source code', '源代码'),
+          translate('settings.aboutScreen.website', 'Orca website'),
+          'https://orca.dev',
+          error
+        ),
+        externalButton(
+          translate('settings.aboutScreen.sourceCode', 'Orca source code'),
           'https://github.com/stablyai/orca',
           error
         ),
         error
       )
       break
-    case '/appearance-settings':
-      panel.append(
-        paragraph(localize('Orca follows your system appearance.', 'Orca 跟随系统外观。'))
-      )
-      break
     case '/troubleshoot':
       panel.append(
         paragraph(
-          localize(
-            'Check that Orca is running on your computer and both devices are on the same network or Tailnet.',
-            '请确认电脑上的 Orca 正在运行，并且两台设备已连接至同一网络或 Tailnet。'
+          translate(
+            'harmony.shell.networkChecks',
+            'Check that Orca is running on your computer and both devices are on the same network or Tailnet.'
           )
         ),
         support(),
@@ -122,7 +107,9 @@ function showSettings(panel: HTMLElement, pathname: string, router: HarmonyRoute
       break
     default:
       panel.append(
-        paragraph(localize('This screen is unavailable on HarmonyOS.', '鸿蒙版暂未提供此页面。'))
+        paragraph(
+          translate('harmony.shell.screenUnavailable', 'This screen is unavailable on HarmonyOS.')
+        )
       )
   }
 }
@@ -132,7 +119,7 @@ async function showWorkspacePicker(
   entry: HarmonyRouteEntry,
   router: HarmonyRouter
 ): Promise<void> {
-  const loading = status(localize('Loading computers…', '正在加载电脑…'))
+  const loading = status(translate('harmony.shell.loadingComputers', 'Loading computers…'))
   before.before(loading)
   try {
     const offered = readOfferedHostIds(firstParam(entry.params.hostIds))
@@ -146,7 +133,10 @@ async function showWorkspacePicker(
     const pick = (hostId: string) =>
       router.replace(`/h/${encodeURIComponent(hostId)}/new-workspace`)
     if (choices.length === 0) {
-      loading.textContent = localize('No paired computers are available.', '没有可用的已配对电脑。')
+      loading.textContent = translate(
+        'harmony.shell.noPairedComputers',
+        'No paired computers are available.'
+      )
       return
     }
     if (choices.length === 1 && pick(choices[0]!.id)) {
@@ -164,22 +154,11 @@ async function showWorkspacePicker(
       })
     )
   } catch {
-    loading.textContent = localize('Could not load paired computers.', '无法加载已配对的电脑。')
+    loading.textContent = translate(
+      'harmony.shell.loadComputersFailed',
+      'Could not load paired computers.'
+    )
   }
-}
-
-function textField(
-  id: string,
-  text: string,
-  props: Partial<HTMLInputElement>
-): [HTMLLabelElement, HTMLInputElement] {
-  const label = document.createElement('label')
-  label.htmlFor = id
-  label.textContent = text
-  const input = document.createElement('input')
-  input.id = id
-  Object.assign(input, props)
-  return [label, input]
 }
 
 function hostEditForm(
@@ -189,23 +168,28 @@ function hostEditForm(
   const form = document.createElement('form')
   form.className = 'shell-form'
   form.autocomplete = 'off'
-  const [nameLabel, name] = textField('shell-host-name', localize('Name', '名称'), {
+  const [nameLabel, name] = textField('shell-host-name', translate('host.edit.name', 'Name'), {
     value: host.personalName ?? '',
-    placeholder: host.lastKnownMachineName ?? localize('Computer name', '电脑名称'),
+    placeholder:
+      host.lastKnownMachineName ?? translate('harmony.shell.computerName', 'Computer name'),
     autocapitalize: 'words'
   })
-  const [addressLabel, address] = textField('shell-host-address', localize('Address', '地址'), {
-    value: displayHostEndpoint(host.endpoint),
-    inputMode: 'url',
-    autocapitalize: 'off',
-    spellcheck: false
-  })
+  const [addressLabel, address] = textField(
+    'shell-host-address',
+    translate('host.edit.address', 'Address'),
+    {
+      value: displayHostEndpoint(host.endpoint),
+      inputMode: 'url',
+      autocapitalize: 'off',
+      spellcheck: false
+    }
+  )
   const error = screenError()
   error.id = 'shell-host-edit-error'
   address.setAttribute('aria-describedby', error.id)
   const save = document.createElement('button')
   save.type = 'submit'
-  save.textContent = localize('Save', '保存')
+  save.textContent = translate('common.save', 'Save')
   save.disabled = true
   form.append(nameLabel, name, addressLabel, address, error, save)
 
@@ -236,10 +220,7 @@ function hostEditForm(
         ...(endpointChanged ? { endpoint: endpoint.endpoint } : {})
       })
     } catch {
-      error.textContent = localize(
-        'Could not save this computer. Try again.',
-        '无法保存此电脑，请重试。'
-      )
+      error.textContent = translate('host.edit.couldNotSave', 'Couldn’t save this computer.')
       error.hidden = false
       saving = save.disabled = name.readOnly = address.readOnly = false
       return
@@ -258,17 +239,20 @@ async function showHostEdit(
   hostId: string,
   onSave: (endpointChanged: boolean) => void
 ): Promise<void> {
-  const loading = status(localize('Loading computer…', '正在加载电脑…'))
+  const loading = status(translate('harmony.shell.loadingComputer', 'Loading computer…'))
   panel.append(loading)
   try {
     const host = (await loadHostCatalog()).find(({ id }) => id === hostId)
     if (!host) {
-      loading.textContent = localize('This computer is no longer paired.', '此电脑已解除配对。')
+      loading.textContent = translate(
+        'harmony.shell.computerUnpaired',
+        'This computer is no longer paired.'
+      )
       return
     }
     loading.replaceWith(hostEditForm(host, onSave))
   } catch {
-    loading.textContent = localize('Could not load this computer.', '无法加载此电脑。')
+    loading.textContent = translate('host.edit.couldNotLoad', 'Couldn’t load this computer.')
   }
 }
 
@@ -287,8 +271,8 @@ export function renderHarmonyShellScreen(
   heading.id = `shell-screen-title-${entry.id}`
   heading.tabIndex = -1
   heading.textContent = hostId
-    ? localize('Edit computer', '编辑电脑')
-    : (settingsTitles.get(pathname) ?? '')
+    ? translate('host.edit.editComputer', 'Edit computer')
+    : (screenTitles[pathname]?.() ?? '')
   panel.setAttribute('aria-labelledby', heading.id)
   panel.append(heading)
   container.append(panel)
@@ -304,7 +288,7 @@ export function renderHarmonyShellScreen(
     showSettings(panel, pathname, router)
   }
   const back = button(
-    workspacePicker ? localize('Cancel', '取消') : localize('Back', '返回'),
+    workspacePicker ? translate('common.cancel', 'Cancel') : translate('common.back', 'Back'),
     router.back
   )
   panel.append(back)

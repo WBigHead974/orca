@@ -1,12 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
-import { createRoot } from 'react-dom/client'
 import {
   RpcClientProvider,
   useRpcClientContext
 } from '../../src/transport/connection/client-context'
 import type { RpcClientContextValue } from '../../src/transport/connection/rpc-client-context-contract'
 import type { HostClientAcquisition } from '../../src/transport/connection/host-client-acquisition-registry'
-import type { ConnectionState } from '../../src/transport/connection/connection-state'
 import type { HostProfile } from '../../src/host-catalog/host-profile'
 import type { RpcClient } from '../../src/transport/rpc/rpc-client-contract'
 import { watchHostRevocation } from '../../src/transport/connection/host-revocation-watch'
@@ -17,19 +15,17 @@ import { HarmonySafeAreaProvider } from './harmony-safe-area-context'
 import { OrcaQueryProvider } from '../../src/query/orca-query-provider'
 
 let activePool: RpcClientContextValue | null = null
-let poolMount: Promise<RpcClientContextValue> | null = null
 
-function HarmonyRpcPoolBridge({ ready }: { ready?: (pool: RpcClientContextValue) => void }) {
+function HarmonyRpcPoolBridge() {
   const pool = useRpcClientContext()
   useEffect(() => {
     activePool = pool
-    ready?.(pool)
     return () => {
       if (activePool === pool) {
         activePool = null
       }
     }
-  }, [pool, ready])
+  }, [pool])
   useEffect(() => watchHarmonyHostRevocations(pool), [pool])
   return null
 }
@@ -89,28 +85,10 @@ function applyHarmonyHostRevocation(hostId: string, revoked: boolean): void {
   }
 }
 
-export function mountHarmonyRpcPool(): Promise<RpcClientContextValue> {
-  poolMount ??= new Promise((ready, reject) => {
-    const container = document.createElement('div')
-    container.hidden = true
-    document.body.append(container)
-    createRoot(container, { onUncaughtError: reject }).render(
-      <HarmonyRpcClientProvider ready={ready}>{null}</HarmonyRpcClientProvider>
-    )
-  })
-  return poolMount
-}
-
-export function HarmonyRpcClientProvider({
-  children,
-  ready
-}: {
-  children: ReactNode
-  ready?: (pool: RpcClientContextValue) => void
-}) {
+export function HarmonyRpcClientProvider({ children }: { children: ReactNode }) {
   return (
     <RpcClientProvider>
-      <HarmonyRpcPoolBridge ready={ready} />
+      <HarmonyRpcPoolBridge />
       <HarmonySafeAreaProvider>
         <OrcaQueryProvider>{children}</OrcaQueryProvider>
       </HarmonySafeAreaProvider>
@@ -175,15 +153,6 @@ export function releaseHarmonyHostClient(
 
 export function forgetHarmonyHostClient(hostId: string): void {
   activePool?.forgetHostClient(hostId)
-}
-
-export function watchHarmonyHostState(
-  hostId: string,
-  listener: (state: ConnectionState) => void
-): () => void {
-  const pool = activePool
-  listener(pool?.getState(hostId) ?? 'disconnected')
-  return pool?.subscribeHostState(hostId, listener) ?? (() => {})
 }
 
 const clientIds = new WeakMap<RpcClient, string>()

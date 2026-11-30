@@ -28,23 +28,26 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #f0f0f0;
-    --card: #171717;
-    --card-foreground: #f0f0f0;
-    --muted-foreground: #acacac;
-    --primary: #e5e5e5;
-    --primary-foreground: #171717;
-    --accent: #404040;
-    --accent-foreground: #f0f0f0;
-    --border: rgb(255 255 255 / 0.07);
-    --input: rgb(255 255 255 / 0.15);
-    --ring: #737373;
-    --destructive: #ff6568;
-    --destructive-foreground: #450a0a;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #f0f0f0;
+  --card: #171717;
+  --card-foreground: #f0f0f0;
+  --muted-foreground: #acacac;
+  --primary: #e5e5e5;
+  --primary-foreground: #171717;
+  --accent: #404040;
+  --accent-foreground: #f0f0f0;
+  --border: rgb(255 255 255 / 0.07);
+  --input: rgb(255 255 255 / 0.15);
+  --ring: #737373;
+  --destructive: #ff6568;
+  --destructive-foreground: #450a0a;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 *,
@@ -61,6 +64,20 @@ body {
   margin: 0;
   color: var(--foreground);
   background: var(--background);
+}
+
+#root {
+  position: fixed;
+  inset: 0;
+}
+
+.mobile-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+:is(.shell-screen, .shell-dialog, #host-view) {
   font:
     400 0.875rem/1.5 Geist,
     system-ui,
@@ -68,7 +85,7 @@ body {
   letter-spacing: -0.01em;
 }
 
-.picker {
+.shell-screen {
   display: grid;
   align-items: safe center;
   position: fixed;
@@ -76,25 +93,6 @@ body {
   overflow: auto;
   padding: calc(2rem + var(--harmony-inset-top, 0px)) calc(1.5rem + var(--harmony-inset-right, 0px))
     calc(2rem + var(--harmony-inset-bottom, 0px)) calc(1.5rem + var(--harmony-inset-left, 0px));
-}
-
-.picker-content {
-  width: min(100%, 27rem);
-  margin-inline: auto;
-  display: grid;
-  gap: 1rem;
-}
-
-.brand {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.brand img {
-  border-radius: var(--radius-md);
 }
 
 .surface {
@@ -107,32 +105,28 @@ body {
   color: var(--card-foreground);
 }
 
-h1 {
+:where(.shell-screen, .shell-dialog, #host-view) h1 {
   margin: 0;
   font-size: 1.25rem;
   line-height: 1.25;
   font-weight: 600;
 }
 
-p {
+:where(.shell-screen, .shell-dialog, #host-view) p {
   margin: 0;
 }
 
-#pair-instructions,
-#forget-description,
-.host-endpoint,
-#restoring {
+.host-endpoint {
   color: var(--muted-foreground);
 }
 
-#pair-form,
 .shell-form {
   display: grid;
   gap: 0.75rem;
   margin-top: 0.25rem;
 }
 
-label,
+:where(.shell-screen, .shell-dialog, #host-view) label,
 .host-name {
   font-weight: 600;
 }
@@ -142,30 +136,29 @@ label,
   overflow-wrap: anywhere;
 }
 
-input,
-button {
+:where(.shell-screen, .shell-dialog, #host-view) :is(input, button) {
   border-radius: var(--radius-md);
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   font: inherit;
 }
 
-input {
+:where(.shell-screen, .shell-dialog, #host-view) input {
   min-width: 0;
   border: 1px solid var(--input);
   background: var(--background);
   color: var(--foreground);
 }
 
-input::placeholder {
+:where(.shell-screen, .shell-dialog, #host-view) input::placeholder {
   color: var(--muted-foreground);
 }
 
-input[aria-invalid='true'] {
+:where(.shell-screen, .shell-dialog, #host-view) input[aria-invalid='true'] {
   border-color: var(--destructive);
 }
 
-button {
+:where(.shell-screen, .shell-dialog, #host-view) button {
   border: 1px solid transparent;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -173,28 +166,28 @@ button {
   cursor: pointer;
 }
 
-button.secondary {
+:where(.shell-screen, .shell-dialog, #host-view) button.secondary {
   border-color: var(--border);
   background: var(--background);
   color: var(--foreground);
 }
 
-button.secondary:active {
+:where(.shell-screen, .shell-dialog, #host-view) button.secondary:active {
   background: var(--accent);
   color: var(--accent-foreground);
 }
 
-button.destructive {
+:where(.shell-screen, .shell-dialog, #host-view) button.destructive {
   background: var(--destructive);
   color: var(--destructive-foreground);
 }
 
-button:disabled {
+:where(.shell-screen, .shell-dialog, #host-view) button:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
-:focus-visible {
+:where(.shell-screen, .shell-dialog, #host-view) :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
@@ -206,14 +199,16 @@ button:disabled {
   gap: 0.5rem;
 }
 
-dialog {
+.shell-dialog {
   width: min(calc(100% - 3rem), 27rem);
+  color: var(--foreground);
+  background: var(--card);
   border: 0;
   border-radius: var(--radius-xl);
   padding: 0;
 }
 
-dialog::backdrop {
+.shell-dialog::backdrop {
   background: color-mix(in srgb, var(--foreground) 18%, transparent);
 }
 
@@ -236,15 +231,6 @@ dialog::backdrop {
 .shell-screen > .surface {
   width: min(100%, 27rem);
   margin-inline: auto;
-}
-
-.host-list {
-  display: grid;
-  gap: 0.75rem;
-}
-
-#settings-button {
-  margin-inline-start: auto;
 }
 
 #workspace-frame iframe {

@@ -14,22 +14,52 @@ type LegacyCredentialStore = {
   writeToken(hostId: string, token: string): Promise<void>
 }
 
+class BlockedLegacyPairing extends Error {}
+
+export function isHarmonyLegacyPairingBlocked(cause: unknown): boolean {
+  return cause instanceof BlockedLegacyPairing
+}
+
+async function readLegacyPairing(credentials: Pick<LegacyCredentialStore, 'readLegacy'>) {
+  const raw = await credentials.readLegacy()
+  if (raw === null) {
+    return null
+  }
+  const legacy = parseLegacyHarmonyCredential(raw)
+  if (!legacy) {
+    throw new BlockedLegacyPairing('Invalid saved HarmonyOS pairing')
+  }
+  const hosts = await readStoredHostProfilesForMutation()
+  if (
+    hosts.some(({ id, publicKeyB64 }) => id === legacy.id && publicKeyB64 !== legacy.publicKeyB64)
+  ) {
+    throw new BlockedLegacyPairing('Saved HarmonyOS pairing conflicts with the host catalog')
+  }
+  return { legacy, hosts }
+}
+
+export function clearBlockedLegacyPairing(
+  credentials: Pick<LegacyCredentialStore, 'readLegacy' | 'removeLegacy'>
+): Promise<void> {
+  return enqueueHostListMutation(async () => {
+    try {
+      await readLegacyPairing(credentials)
+    } catch (cause) {
+      if (!isHarmonyLegacyPairingBlocked(cause)) {
+        throw cause
+      }
+      await credentials.removeLegacy()
+    }
+  })
+}
+
 export function migrateLegacyPairing(credentials: LegacyCredentialStore): Promise<string | null> {
   return enqueueHostListMutation(async () => {
-    const raw = await credentials.readLegacy()
-    if (raw === null) {
+    const pending = await readLegacyPairing(credentials)
+    if (pending === null) {
       return null
     }
-    const legacy = parseLegacyHarmonyCredential(raw)
-    if (!legacy) {
-      throw new Error('Invalid saved HarmonyOS pairing')
-    }
-    const hosts = await readStoredHostProfilesForMutation()
-    if (
-      hosts.some(({ id, publicKeyB64 }) => id === legacy.id && publicKeyB64 !== legacy.publicKeyB64)
-    ) {
-      throw new Error('Saved HarmonyOS pairing conflicts with the host catalog')
-    }
+    const { legacy, hosts } = pending
     const existing = hosts.find(({ publicKeyB64 }) => publicKeyB64 === legacy.publicKeyB64)
     const id = existing?.id ?? legacy.id
     if (!existing || !(await credentials.readToken(id))) {

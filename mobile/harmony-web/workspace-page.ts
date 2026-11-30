@@ -4,7 +4,6 @@ import {
   BRIDGE_LONG_EXTERNAL_LINK_GRANT,
   BRIDGE_RPC_ENVELOPE_GRANT
 } from '../src/mobile-web-shell/bridge/protocol/bridge-frame-fields'
-import type { BridgeColorScheme } from '../src/mobile-web-shell/bridge/protocol/bridge-envelope'
 import {
   BRIDGE_MAX_ROUTE_HREF_CHARS,
   BRIDGE_ROUTE_HREF_PATTERN
@@ -32,7 +31,8 @@ import {
   pageStorageKeysForRoute,
   PAGE_STORAGE_MAX_VALUE_CHARS
 } from '../src/mobile-web-shell/page-storage/page-storage-keys'
-import { getBrowserLanguageDetection } from '../../src/shared/i18n/ui-locale'
+import { getMobileUiLocale, subscribeMobileUiLanguage } from '../src/i18n/mobile-i18n'
+import { getMobileColorScheme, subscribeMobileColorScheme } from '../src/theme/mobile-theme'
 import type { HarmonyHost } from './runtime'
 import { readHarmonyClipboardText, writeHarmonyClipboardText } from './adapters/harmony-clipboard'
 import { serveHarmonyHaptic } from './adapters/harmony-haptics'
@@ -128,9 +128,6 @@ export function mountWorkspacePage(args: {
   frame.referrerPolicy = 'no-referrer'
   frame.src = `${ORCA_HARMONY_PAGE_ORIGIN}/mobile/index.html`
 
-  const theme = matchMedia('(prefers-color-scheme: dark)')
-  const colorScheme = (): BridgeColorScheme => (theme.matches ? 'dark' : 'light')
-  const uiLocale = () => getBrowserLanguageDetection().locale
   const startupTimer = window.setTimeout(args.onFault, PAGE_STARTUP_TIMEOUT)
   let round = 0
   let disposed = false
@@ -141,8 +138,8 @@ export function mountWorkspacePage(args: {
     buildId: ORCA_HARMONY_BUILD_ID,
     sessionId: crypto.randomUUID(),
     route,
-    colorScheme: colorScheme(),
-    uiLocale: uiLocale(),
+    colorScheme: getMobileColorScheme(),
+    uiLocale: getMobileUiLocale(),
     safeAreaInsets: harmonySafeAreaSource.read(),
     keyboardInset: harmonyKeyboardInsetSource.read(),
     shellGrants: [
@@ -233,8 +230,10 @@ export function mountWorkspacePage(args: {
   })
   const stopStatus = connection.subscribeStatus(bridge.publishHostStatus)
   const stopInsets = publishHarmonyInsetsTo(bridge)
-  const publishColorScheme = () => bridge.publishColorScheme(colorScheme())
-  const publishUiLocale = () => bridge.publishUiLocale(uiLocale())
+  const stopTheme = subscribeMobileColorScheme(() =>
+    bridge.publishColorScheme(getMobileColorScheme())
+  )
+  const stopLocale = subscribeMobileUiLanguage(() => bridge.publishUiLocale(getMobileUiLocale()))
   const receive = (event: MessageEvent<unknown>) => {
     if (
       event.origin === ORCA_HARMONY_PAGE_ORIGIN &&
@@ -252,8 +251,6 @@ export function mountWorkspacePage(args: {
       bridge.sendAppFrame({ type: 'appResumed', round: ++round })
     }
   }
-  theme.addEventListener('change', publishColorScheme)
-  window.addEventListener('languagechange', publishUiLocale)
   window.addEventListener('message', receive)
   document.addEventListener('visibilitychange', sendVisibility)
   args.container.replaceChildren(frame)
@@ -267,8 +264,8 @@ export function mountWorkspacePage(args: {
       window.clearTimeout(startupTimer)
       stopStatus()
       stopInsets()
-      theme.removeEventListener('change', publishColorScheme)
-      window.removeEventListener('languagechange', publishUiLocale)
+      stopTheme()
+      stopLocale()
       window.removeEventListener('message', receive)
       document.removeEventListener('visibilitychange', sendVisibility)
       bridge.dispose()

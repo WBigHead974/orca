@@ -2,3 +2,4 @@
 export * from 'react-native-web/dist/index.js'
 export { BackHandler } from './harmony-back-handler.ts'
 export { Alert } from './harmony-alert-host.ts'
+export { Appearance } from './harmony-appearance.ts'

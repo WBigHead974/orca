@@ -28,15 +28,25 @@ const harmonyAliasTargets = new Map(
     'src/platform/clipboard/clipboard': 'harmony-clipboard.ts',
     'src/platform/external-links/external-link': 'harmony-external-link.ts',
     'src/notifications/mobile-notifications': 'harmony-noop-seams.ts',
+    'src/notifications/delivery-policy/notification-opt-in-gate': 'harmony-noop-seams.ts',
+    'src/session/session-view-opt-in-gate': 'harmony-noop-seams.ts',
     'src/home/use-home-spare-page': 'harmony-noop-seams.ts',
+    'src/mobile-web-shell/generations/removed-host-shell-cache': 'harmony-noop-seams.ts',
     'modules/orca-mobile-web-shell/src/index': 'harmony-noop-seams.ts',
     'src/app-update/app-update-runtime': 'harmony-app-update.ts'
   }).map(([from, to]) => [join(mobile, from), join(harmonyAdapters, to)])
 )
 
+harmonyAliasTargets.set(
+  join(mobile, 'src/navigation/use-open-host-stack-route'),
+  join(source, 'router/use-open-harmony-host-stack-route.ts')
+)
+
 for (const name of [
   'transport/connection/client-context.tsx',
   'query/orca-query-provider.tsx',
+  'navigation/route-handoff.ts',
+  'navigation/use-back-claim.ts',
   'host-catalog/host-store.ts',
   'host-catalog/host-removal-lifecycle.ts'
 ]) {
@@ -71,16 +81,10 @@ function harmonyModulePlugin() {
 
 async function bundleHarmonyEntry(manifest, staging) {
   const { plugins, alias, define, ...options } = mobileWebAppBuildOptions(manifest.routes)
-  await esbuild.build({
+  const harmonyOptions = {
     ...options,
-    entryPoints: {
-      harmony: join(source, 'entry.ts'),
-      'page-channel': join(source, 'page-channel.ts')
-    },
     entryNames: '[name]',
     outdir: staging,
-    format: 'iife',
-    splitting: false,
     publicPath: '/',
     write: true,
     plugins: [
@@ -99,7 +103,22 @@ async function bundleHarmonyEntry(manifest, staging) {
       ORCA_HARMONY_SHELL_ORIGIN: JSON.stringify(shellOrigin),
       ORCA_HARMONY_PAGE_ORIGIN: JSON.stringify(pageOrigin)
     }
-  })
+  }
+  await Promise.all([
+    esbuild.build({
+      ...harmonyOptions,
+      entryPoints: { harmony: join(source, 'entry.tsx') },
+      chunkNames: 'harmony-assets/[hash]',
+      assetNames: 'harmony-assets/[hash]'
+    }),
+    // The iframe loads the channel before its module entry runs.
+    esbuild.build({
+      ...harmonyOptions,
+      entryPoints: { 'page-channel': join(source, 'page-channel.ts') },
+      format: 'iife',
+      splitting: false
+    })
+  ])
 }
 
 export async function buildHarmonyAppAssets() {

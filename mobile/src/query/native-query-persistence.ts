@@ -1,6 +1,6 @@
-import { AppState, Platform } from 'react-native'
+import { AppState } from 'react-native'
 import type { QueryClient } from '@tanstack/react-query'
-import { processDeviceStore } from '../device-store/device-store'
+import { hasLocalDeviceStore, processDeviceStore } from '../device-store/device-store'
 import {
   createHostQueryPersistence,
   hostQueryPersistenceOf,
@@ -34,8 +34,7 @@ export function keepNativeHostQueries(
   queryClient: QueryClient,
   hostId: string
 ): HostQueryPersistence | null {
-  // The web build of the native app has no device store.
-  if (Platform.OS === 'web') {
+  if (!hasLocalDeviceStore) {
     return null
   }
   const existing = hostQueryPersistenceOf(queryClient, hostId)
@@ -56,9 +55,9 @@ export function keepNativeHostQueries(
   })
 }
 
-/** Whether this world's writes can reach disk now: false on web, or while the store's key can't load. */
+/** Whether this world's writes can reach disk now. */
 export async function nativeQueryStoreReady(): Promise<boolean> {
-  return Platform.OS !== 'web' && (await processDeviceStore().open()) === 'ready'
+  return hasLocalDeviceStore && (await processDeviceStore().open()) === 'ready'
 }
 
 /** Drops a removed host's queries from this world and stops storing them; the store wipe follows. */

@@ -10,55 +10,18 @@
     <script type="module" src="/harmony.js"></script>
   </head>
   <body>
-    <div id="root">
-      <main id="picker" class="picker">
-        <div class="picker-content">
-          <header class="brand">
-            <img src="/harmony-icon.png" width="48" height="48" alt="" />
-            <span>Orca</span>
-            <button id="settings-button" class="secondary" type="button">Settings</button>
-          </header>
-          <div id="restoring" class="surface" role="status">Checking for a paired computer…</div>
-          <section id="pairing" class="surface" aria-labelledby="pair-title" hidden>
-            <h1 id="pair-title">Pair with a computer</h1>
-            <p id="pair-instructions">
-              In Orca on your computer, open Settings → Mobile to find the QR code and pairing link.
-              Keep your phone and computer on the same network, or connect both to your Tailnet.
-            </p>
-            <form id="pair-form" autocomplete="off">
-              <label id="pair-label" for="pair-code">Mobile pairing link</label>
-              <input
-                id="pair-code"
-                type="password"
-                placeholder="orca://pair?code=…"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-                required
-                aria-describedby="pair-instructions picker-error"
-              />
-              <button id="pair-button" type="submit">Pair</button>
-              <button id="scan-button" class="secondary" type="button">Scan QR code</button>
-            </form>
-          </section>
-          <section id="paired" class="surface" aria-labelledby="paired-title" hidden>
-            <h1 id="paired-title">Computers</h1>
-            <div id="host-list" class="host-list"></div>
-            <button id="pair-more-button" class="secondary" type="button">Pair a computer</button>
-            <button id="new-workspace-button" class="secondary" type="button">New workspace</button>
-          </section>
-          <div id="restore-actions" class="actions" hidden>
-            <button id="retry-button" class="secondary" type="button">
-              Retry saved connection
-            </button>
-            <button id="clear-button" class="secondary" type="button">Clear saved pairing</button>
-          </div>
-          <p id="picker-error" class="error" role="alert" hidden></p>
-        </div>
-      </main>
-    </div>
-    <main id="shell-screen" class="picker shell-screen" hidden></main>
-    <dialog id="shell-overlay"></dialog>
+    <div id="root"></div>
+    <main id="startup" class="shell-screen">
+      <section class="surface">
+        <p id="startup-status" role="status">Loading…</p>
+        <button id="startup-retry" class="secondary" type="button" hidden>Retry</button>
+        <button id="startup-clear-legacy" class="secondary" type="button" hidden>
+          Clear saved pairing
+        </button>
+      </section>
+    </main>
+    <main id="shell-screen" class="shell-screen" hidden></main>
+    <dialog id="shell-overlay" class="shell-dialog"></dialog>
     <section id="host-view" aria-label="Orca workspaces" hidden>
       <div id="workspace-frame"></div>
       <div id="workspace-loading" class="workspace-loading" role="status" hidden>
@@ -69,17 +32,5 @@
         <button id="notice-close" class="secondary" type="button">Dismiss</button>
       </div>
     </section>
-    <dialog id="forget-dialog" aria-labelledby="forget-title" aria-describedby="forget-description">
-      <form method="dialog" class="surface">
-        <h1 id="forget-title">Forget this computer?</h1>
-        <p id="forget-description">
-          To connect from this phone again, generate a new mobile pairing link on your computer.
-        </p>
-        <div class="actions">
-          <button id="cancel-forget" class="secondary" value="cancel" autofocus>Cancel</button>
-          <button id="confirm-forget" class="destructive" value="forget">Forget computer</button>
-        </div>
-      </form>
-    </dialog>
   </body>
 </html>

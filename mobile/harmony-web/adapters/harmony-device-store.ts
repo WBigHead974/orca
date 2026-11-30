@@ -285,6 +285,8 @@ export function createHarmonyDeviceStore(options: HarmonyDeviceStoreOptions): De
 let processStore: DeviceStore | null = null
 let started = false
 
+export const hasLocalDeviceStore = true
+
 export function processDeviceStore(): DeviceStore {
   processStore ??= createHarmonyDeviceStore({
     openBackend: () => openHarmonyDeviceStoreBackend(localStorage),
@@ -306,4 +308,8 @@ export function startDeviceStore(): void {
     }
   })
   void store.runLaunchMaintenance()
+}
+
+export function wipeHostStore(hostId: string): Promise<void> {
+  return processDeviceStore().wipeHost(hostId)
 }

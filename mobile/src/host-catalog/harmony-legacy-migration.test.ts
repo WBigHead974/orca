@@ -6,7 +6,11 @@ vi.mock('@react-native-async-storage/async-storage', async () => ({
 }))
 
 import { loadStoredHostProfiles, writeStoredHostProfiles } from './host-metadata-store'
-import { migrateLegacyPairing } from '../../harmony-web/adapters/harmony-legacy-migration'
+import {
+  clearBlockedLegacyPairing,
+  isHarmonyLegacyPairingBlocked,
+  migrateLegacyPairing
+} from '../../harmony-web/adapters/harmony-legacy-migration'
 
 it('keeps the legacy pairing through a failed migration and retries without overwriting another host’s token', async () => {
   const hostId = 'ba8c2170-d748-40bd-960c-f1cdbd1a64fd'
@@ -44,6 +48,7 @@ it('keeps the legacy pairing through a failed migration and retries without over
   }
 
   await expect(migrateLegacyPairing(credentials)).rejects.toThrow('Asset Store unavailable')
+  await expect(clearBlockedLegacyPairing(credentials)).resolves.toBeUndefined()
   expect(legacy).toContain('old-token')
   expect((await loadStoredHostProfiles())?.map(({ id }) => id)).toEqual(['other-host'])
 
@@ -69,4 +74,43 @@ it('keeps the legacy pairing through a failed migration and retries without over
   expect(await secrets.getItem(hostId)).toBe('old-token')
   expect(await secrets.getItem('other-host')).toBe('other-token')
   expect(legacy).toBeNull()
+})
+
+it('clears only the legacy alias when its ID collides with an existing host', async () => {
+  const hostId = 'ba8c2170-d748-40bd-960c-f1cdbd1a64fd'
+  const modernHost = {
+    id: hostId,
+    name: 'Existing computer',
+    personalName: 'Existing computer',
+    endpoint: 'ws://192.168.1.6:6768/',
+    publicKeyB64: 'modern-key',
+    lastConnected: 1
+  }
+  await writeStoredHostProfiles([modernHost])
+  let legacy: string | null = JSON.stringify([
+    hostId,
+    'ws://192.168.1.5:6768',
+    'old-token',
+    'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+  ])
+  const secrets = createInMemoryAsyncStorage()
+  await secrets.setItem(hostId, 'modern-token')
+  const credentials = {
+    readLegacy: async () => legacy,
+    removeLegacy: async () => {
+      legacy = null
+    },
+    readToken: secrets.getItem,
+    writeToken: secrets.setItem
+  }
+  const blocked = await migrateLegacyPairing(credentials).catch((cause: unknown) => cause)
+  expect(isHarmonyLegacyPairingBlocked(blocked)).toBe(true)
+  expect(legacy).toContain('old-token')
+
+  await clearBlockedLegacyPairing(credentials)
+
+  expect(legacy).toBeNull()
+  expect(await loadStoredHostProfiles()).toEqual([modernHost])
+  expect(await secrets.getItem(hostId)).toBe('modern-token')
+  await expect(migrateLegacyPairing(credentials)).resolves.toBeNull()
 })

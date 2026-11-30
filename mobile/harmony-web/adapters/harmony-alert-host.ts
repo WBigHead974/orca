@@ -1,3 +1,4 @@
+import { translate } from '../../src/i18n/mobile-i18n'
 import { claimHarmonyBack } from './harmony-back-handler'
 
 export type HarmonyAlertButton = {
@@ -19,6 +20,7 @@ export function mountHarmonyAlertHost(args: {
   readonly onOpenChange: (open: boolean) => void
 }): HarmonyAlertHost {
   const dialog = document.createElement('dialog')
+  dialog.className = 'shell-dialog'
   dialog.setAttribute('aria-labelledby', 'harmony-alert-title')
   const form = document.createElement('form')
   form.method = 'dialog'
@@ -64,7 +66,7 @@ export function mountHarmonyAlertHost(args: {
 
   return {
     alert(title, message, buttons = []) {
-      const list = buttons.length > 0 ? buttons : [{ text: okLabel() }]
+      const list = buttons.length > 0 ? buttons : [{ text: translate('common.ok', 'OK') }]
       heading.textContent = title
       body.textContent = message ?? ''
       body.hidden = !message
@@ -94,10 +96,6 @@ export function mountHarmonyAlertHost(args: {
       dialog.remove()
     }
   }
-}
-
-function okLabel(): string {
-  return /^zh\b/i.test(navigator.language) ? '好' : 'OK'
 }
 
 let alertHost: HarmonyAlertHost | undefined
