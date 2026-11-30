@@ -8835,12 +8835,8 @@
       "gettingStarted": "Getting started",
       "networkChecks": "Check that Orca is running on your computer and both devices are on the same network or Tailnet.",
       "screenUnavailable": "This screen is unavailable on HarmonyOS.",
-      "loadingComputers": "Loading computers…",
       "noPairedComputers": "No paired computers are available.",
-      "loadComputersFailed": "Could not load paired computers.",
-      "computerName": "Computer name",
-      "loadingComputer": "Loading computer…",
-      "computerUnpaired": "This computer is no longer paired."
+      "loadComputersFailed": "Could not load paired computers."
     },
     "workspace": {
       "title": "Orca workspaces",

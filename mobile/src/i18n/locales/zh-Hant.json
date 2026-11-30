@@ -8364,12 +8364,8 @@
       "gettingStarted": "快速入門",
       "networkChecks": "請確認電腦上的 Orca 正在執行，且兩台裝置已連上相同的網路或 Tailnet。",
       "screenUnavailable": "HarmonyOS 版目前不支援此畫面。",
-      "loadingComputers": "正在載入電腦…",
       "noPairedComputers": "沒有可用的已配對電腦。",
-      "loadComputersFailed": "無法載入已配對的電腦。",
-      "computerName": "電腦名稱",
-      "loadingComputer": "正在載入電腦…",
-      "computerUnpaired": "這台電腦已解除配對。"
+      "loadComputersFailed": "無法載入已配對的電腦。"
     },
     "workspace": {
       "title": "Orca 工作區",

@@ -151,8 +151,8 @@ export function releaseHarmonyHostClient(
   activePool?.release(host.id, acquisition)
 }
 
-export function forgetHarmonyHostClient(hostId: string): void {
-  activePool?.forgetHostClient(hostId)
+export function refreshHarmonyHostClient(hostId: string): void {
+  void activePool?.refreshHostClient(hostId)
 }
 
 const clientIds = new WeakMap<RpcClient, string>()

@@ -1,4 +1,5 @@
 import { subscribeMobileUiLanguage, translate } from '../../src/i18n/mobile-i18n'
+import { isOverlayPageRoute } from '../../src/new-workspace/overlay-page-route'
 import { openExternalLink } from '../adapters/harmony-external-link'
 import { node } from '../picker-elements'
 import { harmonyConnectionErrorMessage, openHarmonyWorkspaceHost } from '../runtime'
@@ -7,6 +8,12 @@ import { resolveHarmonyRoute } from './harmony-route'
 import type { HarmonyRouteEntry, HarmonyRouter } from './harmony-router'
 
 type WorkspaceEntry = Extract<HarmonyRouteEntry, { kind: 'workspace' }>
+
+export function isHarmonyWorkspaceOverlay(
+  entry: HarmonyRouteEntry
+): entry is WorkspaceEntry & { pathname: `/h/${string}/new-workspace` } {
+  return entry.kind === 'workspace' && isOverlayPageRoute(entry.pathname)
+}
 
 export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
   const layer = node('host-view')
@@ -18,6 +25,15 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
   let noticeLabel: (() => string) | undefined
   let closePage: (() => void) | undefined
   let sendPageBack: (() => boolean) | undefined
+  let paintedEntryId: number | null = null
+  const paintListeners = new Set<() => void>()
+
+  function publishPaintedEntry(id: number | null): void {
+    if (paintedEntryId !== id) {
+      paintedEntryId = id
+      paintListeners.forEach((listener) => listener())
+    }
+  }
 
   function translateWorkspaceChrome(): void {
     layer.setAttribute('aria-label', translate('harmony.workspace.title', 'Orca workspaces'))
@@ -46,10 +62,12 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
   function open(entry: WorkspaceEntry, onFault: (message: string) => void): () => void {
     const isCurrent = () => router.getSnapshot().current.id === entry.id
     let cancelled = false
-    const overlay = entry.route.pathname.endsWith('/new-workspace')
+    const overlay = isHarmonyWorkspaceOverlay(entry)
     layer.toggleAttribute('data-overlay', overlay)
     layer.hidden = false
-    loading.hidden = false
+    loading.hidden = overlay
+    container.style.opacity = overlay ? '0' : ''
+    container.inert = overlay
     dismissNotice()
     translateWorkspaceChrome()
     const stopTranslating = subscribeMobileUiLanguage(translateWorkspaceChrome)
@@ -89,7 +107,7 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
                 )
                 return
               }
-              if (replace) {
+              if (overlay || replace) {
                 router.replace(next.href)
               } else {
                 router.push(next.href)
@@ -97,7 +115,10 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
             },
             onBack: () => isCurrent() && router.back(),
             onPaint: () => {
+              container.style.opacity = ''
+              container.inert = false
               loading.hidden = true
+              publishPaintedEntry(entry.id)
             },
             onFault: () => {
               queueMicrotask(() =>
@@ -139,9 +160,20 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
       closePage = undefined
       dismissNotice()
       layer.hidden = true
+      publishPaintedEntry(null)
     }
   }
 
   noticeClose.addEventListener('click', dismissNotice)
-  return { open, dismissNotice, back: () => sendPageBack?.() ?? false }
+  return {
+    open,
+    dismissNotice,
+    back: () => sendPageBack?.() ?? false,
+    overlayContainer: layer,
+    getPaintedEntryId: () => paintedEntryId,
+    subscribePaintedEntry(listener: () => void) {
+      paintListeners.add(listener)
+      return () => paintListeners.delete(listener)
+    }
+  }
 }

@@ -16,7 +16,7 @@ import { REMOTE_SERVER_UPDATE_MOBILE_CAPABILITY } from '../../../../../src/share
 import { canUpdateOrcaFromPhone } from '../../../host-descriptors/host-orca-update-support'
 import { hasReachedAppVersion } from '../../../../../src/shared/app-lifecycle/identity/app-version'
 import { useRpcClientContext } from '../../../transport/connection/client-context'
-import { useHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
+import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
 import { LIST_LEADING_INSET, ListRow } from '../../../components/list/ListGroup'
 import { OrcaLogo } from '../../../components/icons/OrcaLogo'
 import { MobileBotTextButton } from '../../../bots/MobileBotTextButton'
@@ -26,6 +26,10 @@ import { useClipboardWriter } from '../../../platform/clipboard/clipboard'
 import { SettingsNote, SettingsSection } from '../../../settings/settings-screen-frame'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
+import {
+  useHostStatusGates,
+  type HostStatusGates
+} from '../../../transport/connection/host-status-gates'
 import { HostAgentCliUpdateRow } from './HostAgentCliUpdateRow'
 import {
   HostAgentCliUpdateFailureSheet,
@@ -56,7 +60,7 @@ type ListedCli = { row: AgentCliUpdateHostRow; updatedTo: string | undefined }
  * The computer's Orca version and, when the computer lets a phone update them, its agent CLIs that
  * have a newer release. With nothing to update it is the plain "Orca version" row.
  */
-export function HostUpdatesSection(props: {
+type HostUpdatesSectionProps = {
   hostId: string
   hostName: string
   client: RpcClient | null
@@ -64,12 +68,28 @@ export function HostUpdatesSection(props: {
   showToast: (message: string) => void
   /** Arrived from a "needs a newer Orca" notice: open the update, or say how to update. */
   openUpdate?: boolean
-}) {
+}
+
+export function HostUpdatesSection(props: HostUpdatesSectionProps) {
+  const routeGates = useOptionalHostProtocolGates()
+  const standaloneGates = useHostStatusGates({
+    hostId: props.hostId,
+    client: routeGates ? null : props.client,
+    connState: props.online ? 'connected' : 'disconnected'
+  })
+  const gates = routeGates ?? standaloneGates
+  if (!routeGates && (gates.compatVerdict.kind === 'blocked' || gates.statusPending)) {
+    return null
+  }
+  return <HostUpdateRows {...props} gates={gates} />
+}
+
+function HostUpdateRows(props: HostUpdatesSectionProps & { gates: HostStatusGates }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const clipboard = useClipboardWriter()
   // The host route already read status; reusing its gates keeps the last version across a drop.
-  const { desktopAppVersion, hostCapabilities, hostUpdateSupport } = useHostProtocolGates()
+  const { desktopAppVersion, hostCapabilities, hostUpdateSupport } = props.gates
   const cliUpdates = hostCapabilities.includes(AGENT_CLI_UPDATE_MOBILE_RUNTIME_CAPABILITY)
   const { hostId, client, online } = props
   const state = useHostAgentCliUpdates(hostId)

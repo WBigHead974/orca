@@ -8818,12 +8818,8 @@
       "gettingStarted": "快速入门",
       "networkChecks": "请确认电脑上的 Orca 正在运行，并且两台设备已连接至同一网络或 Tailnet。",
       "screenUnavailable": "鸿蒙版暂未提供此页面。",
-      "loadingComputers": "正在加载电脑…",
       "noPairedComputers": "没有可用的已配对电脑。",
-      "loadComputersFailed": "无法加载已配对的电脑。",
-      "computerName": "电脑名称",
-      "loadingComputer": "正在加载电脑…",
-      "computerUnpaired": "此电脑已解除配对。"
+      "loadComputersFailed": "无法加载已配对的电脑。"
     },
     "workspace": {
       "title": "Orca 工作区",

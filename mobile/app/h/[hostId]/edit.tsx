@@ -195,12 +195,14 @@ export default function EditHostScreen() {
       return
     }
 
-    try {
-      // Persistence already succeeded; failed re-prime must not report save failure. Later loadHosts picks up the committed data.
-      const hosts = await loadHosts()
-      primeHosts(hosts)
-    } catch {
-      // best-effort re-prime; persisted data is unaffected
+    if (nextEndpoint !== undefined) {
+      // Hold the client until refresh opens it with the saved address.
+      await refreshHostClient(host.id).catch(() => undefined)
+    } else {
+      // Persistence already succeeded; Home will also reload its catalog on focus.
+      await loadHosts()
+        .then(primeHosts)
+        .catch(() => undefined)
     }
 
     if (revision === routeRevision.current) {
@@ -208,29 +210,33 @@ export default function EditHostScreen() {
       setSaving(false)
       leave()
     }
-
-    if (nextEndpoint !== undefined) {
-      // Why: the live client, even one riding the relay, and its primed profile hold the old address.
-      refreshHostClient(host.id)
-    }
   }
 
   async function handleRemove() {
-    if (!host) {
+    if (!host || savingRef.current) {
       return
     }
+    const revision = routeRevision.current
+    savingRef.current = true
+    setSaving(true)
     try {
       await removeHostAndCloseClient(host.id, forgetHostClient, queryClient)
     } catch {
-      setConfirmRemove(true)
-      Alert.alert(
-        t('home.screen.removeComputerFailed', 'Couldn’t remove computer'),
-        t('home.screen.tryAgain', 'Please try again.')
-      )
+      if (revision === routeRevision.current) {
+        savingRef.current = false
+        setSaving(false)
+        setConfirmRemove(true)
+        Alert.alert(
+          t('home.screen.removeComputerFailed', 'Couldn’t remove computer'),
+          t('home.screen.tryAgain', 'Please try again.')
+        )
+      }
       return
     }
-    routeRevision.current += 1
-    leaveHostRoute(router)
+    if (revision === routeRevision.current) {
+      routeRevision.current += 1
+      leaveHostRoute(router)
+    }
   }
 
   return (

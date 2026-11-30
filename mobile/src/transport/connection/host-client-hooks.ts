@@ -72,7 +72,7 @@ export function useHostClient(hostId: string | undefined): {
   }
 }
 
-export function useRefreshHostClient(): (hostId: string) => void {
+export function useRefreshHostClient(): (hostId: string) => Promise<void> {
   return useRpcClientContext().refreshHostClient
 }
 

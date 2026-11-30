@@ -41,6 +41,10 @@ harmonyAliasTargets.set(
   join(mobile, 'src/navigation/use-open-host-stack-route'),
   join(source, 'router/use-open-harmony-host-stack-route.ts')
 )
+harmonyAliasTargets.set(
+  join(mobile, 'app/h/[hostId]/edit'),
+  join(mobile, 'app/h/[hostId]/edit.tsx')
+)
 
 for (const name of [
   'transport/connection/client-context.tsx',

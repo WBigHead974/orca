@@ -1,6 +1,6 @@
 # Orca for HarmonyOS NEXT
 
-The HarmonyOS app packages Orca’s shared mobile screens and runs them in an ArkWeb view. The HarmonyOS shell opens the native WebSocket and stores the pairing credential in Asset Store. The app uses the same encrypted RPC protocol as Orca on iOS and Android.
+The HarmonyOS app packages Orca’s shared mobile screens and runs them in an ArkWeb view. The HarmonyOS shell opens native WebSocket connections and stores each host’s device token in Asset Store. The app uses the same encrypted RPC protocol as Orca on iOS and Android.
 
 ## Build and install
 
@@ -16,8 +16,9 @@ Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the 
 
 ## Pair with Orca
 
-1. Open **Settings → Mobile** on the Orca host and copy the mobile pairing link. On a headless Orca server, use `orca pair --mobile` with an address reachable by the phone.
-2. Keep the phone and host on the same network or Tailnet. Scan the QR code or paste the link into the app, then choose **Pair**.
-3. Open a workspace to view its agent chats or terminal. Use the system Back gesture to return to the workspace list or pairing screen.
+1. Open **Settings → Mobile** on the Orca host to show its QR code and pairing link. On a headless Orca server, use `orca pair --mobile` with an address reachable by the phone.
+2. Keep the phone and host on the same network or Tailnet. In Orca on the phone, choose **Scan code** and scan the QR code to pair. To enter the link, choose **Paste code**, paste the link, then confirm with **Pair** on the trust screen.
+3. Choose **Pair a computer** on Home to add another host. Pairing the same host again updates its existing entry.
+4. Select a computer and open a workspace to view its agent chats or terminal. Use the system Back gesture to return to the workspace list or Home.
 
-This version saves one directly reachable host. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Cloud relay, push notifications, voice dictation, and native attachment picking are outside the initial scope.
+HarmonyOS supports multiple hosts reachable by direct connection. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Cloud relay, push notifications, voice dictation, and native attachment picking are outside the initial scope.

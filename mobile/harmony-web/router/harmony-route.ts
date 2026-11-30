@@ -11,9 +11,6 @@ const shellScreens = new Set([
   '/native-chat-settings',
   '/notification-opt-in',
   '/notifications',
-  '/pair',
-  '/pair-confirm',
-  '/pair-scan',
   '/settings',
   '/terminal-font-settings',
   '/terminal-keys',
@@ -22,6 +19,10 @@ const shellScreens = new Set([
   '/troubleshoot-issue',
   '/voice-settings'
 ])
+
+export function isHarmonyPairingScreen(pathname: string): boolean {
+  return pathname === '/pair' || pathname === '/pair-confirm' || pathname === '/pair-scan'
+}
 
 export type HarmonySearchParams = Readonly<Record<string, string | string[] | undefined>>
 
@@ -118,6 +119,10 @@ export function resolveHarmonyRoute(
   }
   if (location.pathname === '/new-workspace') {
     return { ...location, kind: 'overlay' }
+  }
+  if (isHarmonyPairingScreen(location.pathname)) {
+    const { pathname } = location
+    return { kind: 'screen', href: pathname, pathname, params: {} }
   }
   if (shellScreens.has(location.pathname)) {
     return { ...location, kind: 'screen' }

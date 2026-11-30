@@ -26,6 +26,7 @@ export function NewWorkspacePageScreen() {
   return (
     <NewWorktreeModalController
       visible
+      closeOnCreate={false}
       client={client}
       hostCapabilities={hostCapabilities}
       hostId={hostId}

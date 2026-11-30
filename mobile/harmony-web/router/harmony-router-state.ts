@@ -20,6 +20,7 @@ export type HarmonyRouter = {
   subscribe: (listener: RouteListener) => () => void
   push: (target: RouterHref) => boolean
   replace: (target: RouterHref) => boolean
+  dismissTo: (target: RouterHref) => boolean
   back: () => boolean
   canGoBack: () => boolean
   popToHome: () => boolean
@@ -73,6 +74,21 @@ export function createHarmonyRouter({
     },
     push: (target) => open(target, false),
     replace: (target) => open(target, true),
+    dismissTo: (target) => {
+      const route = resolveHarmonyRoute(target, resolveWorkspaceRoute)
+      if (route === null) {
+        return false
+      }
+      const index = snapshot.stack.findLastIndex(({ href }) => href === route.href)
+      if (index === -1) {
+        return open(target, true)
+      }
+      if (index < snapshot.stack.length - 1) {
+        const [home, ...screens] = snapshot.stack
+        publish([home, ...screens.slice(0, index)])
+      }
+      return true
+    },
     back: () => {
       if (!canGoBack()) {
         return false

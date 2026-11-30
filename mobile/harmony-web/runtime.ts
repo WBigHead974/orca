@@ -6,9 +6,10 @@ import {
 import type { HostProfile } from '../src/host-catalog/host-profile'
 import { readStoredHostProfilesForMutation } from '../src/host-catalog/host-metadata-store'
 import { translate } from '../src/i18n/mobile-i18n'
+import { runKeyedSerializedOperation } from '../../src/shared/concurrency/keyed-serialized-operations'
+import type { PairingOffer } from '../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { classifyRemotePairingHostname } from '../../src/shared/remote-runtime/pairing/remote-pairing-address'
 import type { BridgeInitHost } from '../src/mobile-web-shell/bridge/protocol/bridge-envelope'
-import { parsePairingCode } from '../src/pairing/pairing'
 import { exchangePairingTicket } from '../src/pairing/pairing-ticket-exchange'
 import { decodeHostStatusReply, readHostStatusReply } from '../src/query/host-status-query'
 import { evaluateCompat } from '../src/transport/connection/protocol-compat'
@@ -33,7 +34,7 @@ import {
 } from './adapters/harmony-host-device-token-store'
 import {
   acquireHarmonyHostClient,
-  forgetHarmonyHostClient,
+  refreshHarmonyHostClient,
   releaseHarmonyHostClient
 } from './adapters/harmony-rpc-client-provider'
 
@@ -49,6 +50,7 @@ export type HarmonyHost = {
 export { isHarmonyLegacyPairingBlocked }
 
 const CONNECTION_TIMEOUT_MS = 22_000
+const pairingPublicKeys = new Map<string, Promise<void>>()
 
 const connectionErrorCopy = {
   phoneUpdate: () =>
@@ -203,11 +205,17 @@ function openedHost(
   }
 }
 
-export async function connectHarmonyHost(code: string): Promise<string> {
-  const offer = parsePairingCode(code)
-  if (!offer || offer.scope === 'runtime') {
+export async function connectHarmonyHost(offer: PairingOffer): Promise<void> {
+  if (offer.scope === 'runtime') {
     throw new HarmonyConnectionError('invalidLink')
   }
+  // Resolve the host ID and finish saving its token before another attempt can pair the same key.
+  await runKeyedSerializedOperation(pairingPublicKeys, offer.publicKeyB64, () =>
+    pairDirectHost(offer)
+  )
+}
+
+async function pairDirectHost(offer: PairingOffer): Promise<void> {
   const identity = await resolvePairingHostIdentity(offer.publicKeyB64, crypto.randomUUID())
   const credential = validateHarmonyCredential({
     id: identity.id,
@@ -226,7 +234,6 @@ export async function connectHarmonyHost(code: string): Promise<string> {
       ? 'tailscale'
       : 'lan'
   )
-  let profile: HostProfile
   try {
     const status = await readCompatibleStatus(candidate)
     const deviceToken = await exchangePairingTicket({
@@ -236,7 +243,7 @@ export async function connectHarmonyHost(code: string): Promise<string> {
       log: () => {}
     })
     const machineName = status.machineName?.trim().slice(0, 128)
-    profile = {
+    const profile: HostProfile = {
       ...credential,
       name: machineName || identity.name,
       lastKnownMachineName: machineName || undefined,
@@ -252,8 +259,7 @@ export async function connectHarmonyHost(code: string): Promise<string> {
   } finally {
     candidate.close()
   }
-  forgetHarmonyHostClient(profile.id)
-  return profile.id
+  refreshHarmonyHostClient(identity.id)
 }
 
 const legacyPairingStore = {

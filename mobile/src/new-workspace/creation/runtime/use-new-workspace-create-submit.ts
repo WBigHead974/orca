@@ -79,7 +79,7 @@ export function useNewWorkspaceCreateSubmit(args: {
   transitionDrawer: (view: Exclude<NewWorktreeDrawerView, 'transition'>) => void
   setError: Dispatch<SetStateAction<string>>
   onCreated: NewWorktreeModalProps['onCreated']
-  onClose: () => void
+  onClose?: () => void
   /** Opened from a folder: creates on that folder's host, attached to it, owned by the folder screen. */
   folderLaunch?: NewWorktreeFolderSubmit & {
     executionHostId: ExecutionHostId
@@ -101,7 +101,7 @@ export function useNewWorkspaceCreateSubmit(args: {
     setCreating,
     create: (options) => create(options),
     finishCreated: ({ worktreeId, name, warning }, notice) => {
-      args.onClose()
+      args.onClose?.()
       args.onCreated(worktreeId, name, createdWorkspaceWarning(warning, notice))
     }
   })
@@ -283,7 +283,7 @@ export function useNewWorkspaceCreateSubmit(args: {
         })
         return
       }
-      args.onClose()
+      args.onClose?.()
       args.onCreated(created.worktreeId, created.name, createdWorkspaceWarning(created.warning))
     } catch (error) {
       // A lost reply may still have created it.

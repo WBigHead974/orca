@@ -42,7 +42,7 @@ export function RpcClientProvider({
       closeIfUnused: () => {},
       // Null hides reconnect controls the page cannot fulfill; wait for shell recovery.
       forceReconnect: null,
-      refreshHostClient: () => {},
+      refreshHostClient: async () => {},
       forgetHostClient: () => {},
       disconnectHostClient: () => {},
       getState: () => client.getState(),

@@ -74,6 +74,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     openExternalUrl,
     onCreated,
     onClose,
+    closeOnCreate = true,
     folderLaunch
   } = props
   const {
@@ -224,7 +225,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
       setNote((current) => (current === note ? '' : current))
       onCreated(worktreeId, name, warning, repoServer)
     },
-    onClose,
+    onClose: closeOnCreate ? onClose : undefined,
     ...(folderLaunch
       ? {
           folderLaunch: {
@@ -245,7 +246,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     agent: agentSelection.selectedAgent.id,
     setError,
     onCreated,
-    onClose
+    onClose: closeOnCreate ? onClose : undefined
   })
   const sourceAvailability: SmartModeAvailabilityInput = {
     textOnly: group != null || (selectedRepo != null && !selectedRepoIsGit),

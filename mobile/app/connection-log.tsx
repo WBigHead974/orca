@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import * as Clipboard from 'expo-clipboard'
+import { useClipboardWriter } from '../src/platform/clipboard/clipboard'
 import { loadHosts } from '../src/host-catalog/host-store'
 import { connectionLogStore } from '../src/diagnostics/connection/persisted-connection-log-store'
 import { useRpcClientContext } from '../src/transport/connection/client-context'
@@ -31,6 +31,7 @@ const getAppLog = () => connectionLogStore.get(NATIVE_APP_LOG_ID)
 // Acquire client here so opening logs during host failure starts dialing and live logging.
 export default function NativeConnectionLogRoute() {
   const clientContext = useRpcClientContext()
+  const { writeText } = useClipboardWriter()
   const router = useRouter()
   const params = useLocalSearchParams<{ hostId?: string }>()
   const routeKey = useMemo(() => recomputeOn([params.hostId], () => ({})), [params.hostId])
@@ -101,7 +102,7 @@ export default function NativeConnectionLogRoute() {
       activePath={activePath}
       pendingPath={pendingPath}
       entries={entries}
-      writeClipboard={(report) => Clipboard.setStringAsync(report)}
+      writeClipboard={writeText}
       onBack={() => router.back()}
       hosts={hosts}
       onSelectHost={(hostId) =>

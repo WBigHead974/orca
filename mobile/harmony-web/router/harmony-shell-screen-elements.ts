@@ -14,29 +14,9 @@ export function button(label: string, action: () => void): HTMLButtonElement {
   return node
 }
 
-export function status(text: string): HTMLParagraphElement {
-  const node = paragraph(text, 'host-endpoint')
-  node.setAttribute('role', 'status')
-  return node
-}
-
 export function screenError(): HTMLParagraphElement {
   const node = paragraph('', 'error')
   node.setAttribute('role', 'alert')
   node.hidden = true
   return node
-}
-
-export function textField(
-  id: string,
-  text: string,
-  props: Partial<HTMLInputElement>
-): [HTMLLabelElement, HTMLInputElement] {
-  const label = document.createElement('label')
-  label.htmlFor = id
-  label.textContent = text
-  const input = document.createElement('input')
-  input.id = id
-  Object.assign(input, props)
-  return [label, input]
 }

@@ -1,5 +1,5 @@
 import { ChevronRight, Laptop, Monitor, Server, type LucideIcon } from 'lucide-react-native'
-import { Pressable, Text, View } from 'react-native'
+import { Platform, Pressable, Text, View, type NativeSyntheticEvent } from 'react-native'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { statusDotColor } from '../components/feedback/StatusDot'
@@ -137,8 +137,30 @@ export function MobileHomeDesktopRow(props: {
     title: display.title
   })
 
+  const webMenu =
+    Platform.OS === 'web'
+      ? {
+          'aria-haspopup': 'dialog' as const,
+          'aria-keyshortcuts': 'Shift+F10',
+          onContextMenu(event: { defaultPrevented: boolean; preventDefault: () => void }) {
+            if (!event.defaultPrevented) {
+              event.preventDefault()
+              props.onLongPress()
+            }
+          },
+          onKeyDown(event: NativeSyntheticEvent<{ key: string; shiftKey?: boolean }>) {
+            const { key, shiftKey } = event.nativeEvent
+            if (key === 'ContextMenu' || (key === 'F10' && shiftKey)) {
+              event.preventDefault()
+              props.onLongPress()
+            }
+          }
+        }
+      : undefined
+
   return (
     <Pressable
+      {...webMenu}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityActions={[{ name: 'longpress', label: optionsLabel }]}
@@ -149,7 +171,29 @@ export function MobileHomeDesktopRow(props: {
       }}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       onPress={props.onPress}
-      onLongPress={props.onLongPress}
+      onLongPress={(event) => {
+        if (
+          Platform.OS === 'web' &&
+          'type' in event.nativeEvent &&
+          event.nativeEvent.type === 'touchstart' &&
+          event.target instanceof EventTarget
+        ) {
+          // Prevent the held touch from clicking the newly mounted sheet backdrop on release.
+          const release = new AbortController()
+          event.target.addEventListener(
+            'touchend',
+            (touchEnd) => {
+              touchEnd.preventDefault()
+              release.abort()
+            },
+            { passive: false, signal: release.signal }
+          )
+          event.target.addEventListener('touchcancel', () => release.abort(), {
+            signal: release.signal
+          })
+        }
+        props.onLongPress()
+      }}
       delayLongPress={400}
     >
       <View style={styles.status}>

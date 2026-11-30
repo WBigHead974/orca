@@ -159,10 +159,10 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
   )
 
   const refreshHostClient = useCallback(
-    (hostId: string) => {
+    async (hostId: string) => {
       closeEntry(hostId, { forgetPrimedHost: true, preserveAcquisitions: true })
       if ((pendingAcquisitionsRef.current.get(hostId) ?? 0) > 0) {
-        void openEntry(hostId)
+        await openEntry(hostId)
       }
     },
     [closeEntry, openEntry]

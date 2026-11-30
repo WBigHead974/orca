@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
+import NativeConnectionLogRoute from '../app/connection-log'
+import EditHostScreen from '../app/h/[hostId]/edit'
 import { MobileHomeScreen } from '../src/home/MobileHomeScreen'
 import { startMobileUiLanguage } from '../src/i18n/ui-language-preference'
 import { subscribeMobileUiLanguage, translate } from '../src/i18n/mobile-i18n'
@@ -8,19 +10,22 @@ import AppearanceSettingsScreen from '../src/settings/appearance-settings-screen
 import { startMobileAppearance } from '../src/theme/mobile-appearance'
 import { Alert } from './adapters/harmony-alert-host'
 import { installHarmonyBackHandler } from './adapters/harmony-back-handler'
-import {
-  forgetHarmonyHostClient,
-  HarmonyRpcClientProvider
-} from './adapters/harmony-rpc-client-provider'
+import { HarmonyRpcClientProvider } from './adapters/harmony-rpc-client-provider'
 import { node } from './picker-elements'
-import { createHarmonyPairingScreen, isHarmonyPairingScreen } from './router/harmony-pairing-screen'
+import { HarmonyPairingScreen, isHarmonyPairingScreen } from './router/harmony-pairing-screen'
 import {
   createHarmonyRouter,
   HarmonyRouteProvider,
-  HarmonyRouterProvider
+  HarmonyRouterProvider,
+  type HarmonyRouteEntry
 } from './router/harmony-router'
 import { renderHarmonyShellScreen } from './router/harmony-shell-screens'
-import { createHarmonyWorkspaceLayer } from './router/harmony-workspace-layer'
+import { HarmonyWorkspaceHostPicker } from './router/harmony-workspace-host-picker'
+import {
+  createHarmonyWorkspaceLayer,
+  isHarmonyWorkspaceOverlay
+} from './router/harmony-workspace-layer'
+import { HarmonyWorkspaceOverlay } from './router/harmony-workspace-overlay'
 import {
   clearBlockedHarmonyLegacyPairing,
   harmonyConnectionErrorMessage,
@@ -32,21 +37,41 @@ import { workspaceRoute } from './workspace-page'
 
 const router = createHarmonyRouter({ resolveWorkspaceRoute: workspaceRoute })
 const workspace = createHarmonyWorkspaceLayer(router)
-const pairing = createHarmonyPairingScreen(router)
 const shellScreen = node('shell-screen')
-const overlay = node('shell-overlay', HTMLDialogElement)
 const startup = node('startup')
 const startupStatus = node('startup-status')
 const retry = node('startup-retry', HTMLButtonElement)
 const clearLegacy = node('startup-clear-legacy', HTMLButtonElement)
 let closeScreen: (() => void) | undefined
 
+function shellRouteScreen(entry: HarmonyRouteEntry) {
+  if (entry.kind === 'overlay') {
+    return <HarmonyWorkspaceHostPicker />
+  }
+  if (isHarmonyWorkspaceOverlay(entry)) {
+    return <HarmonyWorkspaceOverlay workspace={workspace} entry={entry} />
+  }
+  if (entry.kind !== 'screen') {
+    return null
+  }
+  const { pathname } = entry
+  if (isHarmonyPairingScreen(pathname)) {
+    return <HarmonyPairingScreen pathname={pathname} />
+  }
+  if (pathname === '/appearance-settings') {
+    return <AppearanceSettingsScreen />
+  }
+  if (pathname === '/connection-log') {
+    return <NativeConnectionLogRoute />
+  }
+  return pathname.startsWith('/h/') ? <EditHostScreen /> : null
+}
+
 function HarmonyApp() {
   const { stack, current } = useSyncExternalStore(router.subscribe, router.getSnapshot)
-  const homeVisible =
-    current.kind === 'home' ||
-    current.kind === 'overlay' ||
-    (current.kind === 'workspace' && current.pathname.endsWith('/new-workspace'))
+  const overlay = current.kind === 'overlay' || isHarmonyWorkspaceOverlay(current)
+  const homeVisible = current.kind === 'home' || overlay
+  const screen = shellRouteScreen(current)
 
   return (
     <HarmonyRpcClientProvider>
@@ -58,12 +83,10 @@ function HarmonyApp() {
             </SideSafeArea>
           </HarmonyRouteProvider>
         </div>
-        {current.pathname === '/appearance-settings' && (
-          <div className="mobile-screen">
+        {screen && (
+          <div key={current.id} className={overlay ? 'mobile-overlay' : 'mobile-screen'}>
             <HarmonyRouteProvider entry={current}>
-              <SideSafeArea>
-                <AppearanceSettingsScreen />
-              </SideSafeArea>
+              <SideSafeArea>{screen}</SideSafeArea>
             </HarmonyRouteProvider>
           </div>
         )}
@@ -81,30 +104,11 @@ function renderRoute(): void {
   closeScreen = undefined
   const entry = router.getSnapshot().current
   shellScreen.hidden = true
-  if (!isHarmonyPairingScreen(entry.pathname)) {
-    pairing.reset()
-  }
   if (entry.kind === 'workspace') {
     closeScreen = workspace.open(entry, showShellFault)
-  } else if (entry.kind === 'overlay') {
-    const remove = renderHarmonyShellScreen(overlay, entry, router)
-    overlay.setAttribute('aria-labelledby', `shell-screen-title-${entry.id}`)
-    overlay.showModal()
-    closeScreen = () => {
-      overlay.close()
-      remove()
-    }
-  } else if (entry.kind === 'screen' && entry.pathname !== '/appearance-settings') {
+  } else if (entry.kind === 'screen' && shellRouteScreen(entry) === null) {
     shellScreen.hidden = false
-    closeScreen = isHarmonyPairingScreen(entry.pathname)
-      ? pairing.render(shellScreen, entry)
-      : renderHarmonyShellScreen(shellScreen, entry, router, {
-          onHostSaved(hostId, endpointChanged) {
-            if (endpointChanged) {
-              forgetHarmonyHostClient(hostId)
-            }
-          }
-        })
+    closeScreen = renderHarmonyShellScreen(shellScreen, entry.pathname, router)
   }
 }
 
@@ -142,10 +146,6 @@ async function recoverLegacyPairing(): Promise<void> {
   }
 }
 
-overlay.addEventListener('cancel', (event) => {
-  event.preventDefault()
-  router.back()
-})
 retry.addEventListener('click', () => void boot())
 clearLegacy.addEventListener('click', () => {
   Alert.alert(
@@ -165,18 +165,12 @@ clearLegacy.addEventListener('click', () => {
   )
 })
 installHarmonyBackHandler({
-  fallbacks: [
-    () => overlay.open && router.back(),
-    pairing.blockBack,
-    workspace.dismissNotice,
-    workspace.back,
-    router.back
-  ]
+  fallbacks: [workspace.dismissNotice, workspace.back, router.back]
 })
 router.subscribe(renderRoute)
 subscribeMobileUiLanguage(() => {
   const current = router.getSnapshot().current
-  if (current.kind === 'screen' && !isHarmonyPairingScreen(current.pathname)) {
+  if (current.kind === 'screen' && shellRouteScreen(current) === null) {
     renderRoute()
   }
 })

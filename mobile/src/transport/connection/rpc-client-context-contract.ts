@@ -18,7 +18,7 @@ export type RpcClientContextValue = {
   releaseAndCloseIfUnused: (hostId: string, acquisition: HostClientAcquisition) => void
   closeIfUnused: (hostId: string) => void
   forceReconnect: ForceReconnect
-  refreshHostClient: (hostId: string) => void
+  refreshHostClient: (hostId: string) => Promise<void>
   forgetHostClient: (hostId: string) => void
   disconnectHostClient: (hostId: string) => void
   getState: (hostId: string) => ConnectionState

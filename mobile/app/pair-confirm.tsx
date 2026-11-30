@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from 'react'
 import { View, BackHandler, ScrollView, type HostInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
-import { ChevronLeft, CircleAlert, Laptop } from 'lucide-react-native'
+import { ChevronLeft, CircleAlert } from 'lucide-react-native'
+import { PairingConfirmation } from '../src/pairing/PairingConfirmation'
 import { pairConfirmServerName } from '../src/pairing/pair-confirm-server-name'
 import {
   resolvePairConfirmRouteState,
@@ -21,8 +22,6 @@ import { formatConnectionLogHistory } from '../src/diagnostics/connection-diagno
 import { MobileStateView } from '../src/components/feedback/MobileStateView'
 import { NavBar } from '../src/components/nav-bar/NavBar'
 import { NavBarButton } from '../src/components/nav-bar/NavBarButton'
-import { SheetPrimaryButton } from '../src/components/sheets/SheetPrimaryButton'
-import { SheetSecondaryButton } from '../src/components/sheets/SheetSecondaryButton'
 import {
   loadMobileOnboardingSteps,
   mobileOnboardingDestination
@@ -145,7 +144,7 @@ function PairConfirmContent({
         return
       }
       // Re-pair reuses host id; close cached client so it reloads the persisted endpoint/relay (STA-1840).
-      refreshHostClient(hostId)
+      void refreshHostClient(hostId)
       setPaired(true)
       triggerSuccess()
       const [onboardingSteps] = await Promise.all([
@@ -183,26 +182,11 @@ function PairConfirmContent({
   let body
   if (offer && resolvedStatus === 'awaiting-confirm') {
     body = (
-      <>
-        <MobileStateView
-          icon={Laptop}
-          title={
-            serverName
-              ? t('app.pairConfirm.pairNamedServer', 'Pair with {{server}}?', {
-                  server: serverName
-                })
-              : t('app.pairConfirm.pairThisComputer', 'Pair with this computer?')
-          }
-          message={t('app.pairConfirm.onlyYourOwn', 'Only pair with a computer you trust.')}
-        />
-        <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-          <SheetPrimaryButton
-            label={t('app.pairConfirm.pairButton', 'Pair')}
-            onPress={() => void confirm()}
-          />
-          <SheetSecondaryButton label={t('common.cancel', 'Cancel')} onPress={cancel} />
-        </View>
-      </>
+      <PairingConfirmation
+        serverName={serverName}
+        onConfirm={() => void confirm()}
+        onCancel={cancel}
+      />
     )
   } else if (resolvedStatus === 'connecting') {
     body = (
@@ -252,10 +236,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.bgBase
   },
   scrollFill: { flexGrow: 1 },
-  foot: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg
-  },
   centered: {
     flex: 1,
     alignItems: 'center',
