@@ -4,6 +4,31 @@ import { BusinessError } from '@kit.BasicServicesKit'
 
 export const PAIRING_CREDENTIAL_MAX_BYTES = 1024
 const legacyAlias = new util.TextEncoder().encodeInto('orca-harmony-direct-pairing')
+const deviceStoreAlias = new util.TextEncoder().encodeInto('orca-harmony-device-store-key-v1')
+
+export function readDeviceStoreKey(): Promise<string | undefined> {
+  return readCredential(deviceStoreAlias)
+}
+
+export async function writeDeviceStoreKey(value: string): Promise<string> {
+  if (typeof value !== 'string' || value.length !== 64 || /[^a-f0-9]/.test(value)) {
+    throw new Error('Invalid device store key')
+  }
+  const existing = await readDeviceStoreKey()
+  if (existing !== undefined) {
+    return existing
+  }
+  try {
+    await writeCredential(deviceStoreAlias, value, asset.ConflictResolution.THROW_ERROR)
+    return value
+  } catch {
+    const saved = await readDeviceStoreKey()
+    if (saved !== undefined) {
+      return saved
+    }
+    throw new Error('Device store key could not be saved')
+  }
+}
 
 function hostTokenAlias(hostId: string): Uint8Array {
   if (typeof hostId !== 'string' || hostId.length === 0 || hostId.length > 64 || /[^A-Za-z0-9_-]/.test(hostId)) {
@@ -55,7 +80,11 @@ async function readCredential(alias: Uint8Array): Promise<string | undefined> {
   }
 }
 
-async function writeCredential(alias: Uint8Array, value: string): Promise<void> {
+async function writeCredential(
+  alias: Uint8Array,
+  value: string,
+  conflictResolution: asset.ConflictResolution = asset.ConflictResolution.OVERWRITE
+): Promise<void> {
   if (typeof value !== 'string' || value.length === 0 || value.length > PAIRING_CREDENTIAL_MAX_BYTES) {
     throw new Error('Invalid pairing credential length')
   }
@@ -68,7 +97,7 @@ async function writeCredential(alias: Uint8Array, value: string): Promise<void> 
   record.set(asset.Tag.SECRET, bytes)
   record.set(asset.Tag.ACCESSIBILITY, asset.Accessibility.DEVICE_UNLOCKED)
   record.set(asset.Tag.SYNC_TYPE, asset.SyncType.NEVER)
-  record.set(asset.Tag.CONFLICT_RESOLUTION, asset.ConflictResolution.OVERWRITE)
+  record.set(asset.Tag.CONFLICT_RESOLUTION, conflictResolution)
   await asset.add(record)
 }
 

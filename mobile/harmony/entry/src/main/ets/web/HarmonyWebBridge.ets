@@ -6,13 +6,14 @@ import { vibrator } from '@kit.SensorServiceKit'
 import { HarmonySocketEvent, HarmonySockets } from './HarmonySockets'
 import { HarmonyWindow } from './HarmonyWindow'
 import {
-  deleteHostToken, deletePairingCredential, readHostToken, readPairingCredential, writeHostToken, writePairingCredential
+  deleteHostToken, deletePairingCredential, readDeviceStoreKey, readHostToken, readPairingCredential,
+  writeDeviceStoreKey, writeHostToken, writePairingCredential
 } from './PairingCredential'
 import { scanPairingCode } from './PairingScanner'
 
 type NativeOperation = 'load' | 'save' | 'clear' | 'copyText' | 'openLink' | 'scanPairing' |
   'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
-  'deleteLegacyPairingCredential' | 'readText'
+  'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey'
 
 const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
@@ -116,6 +117,14 @@ export class HarmonyWebBridge {
       await pasteboard.getSystemPasteboard().setData(data)
       return undefined
     }).catch(() => {})
+  }
+
+  loadDeviceStoreKey(id: number): void {
+    this.queueCredential(id, 'loadDeviceStoreKey', readDeviceStoreKey)
+  }
+
+  saveDeviceStoreKey(id: number, key: string): void {
+    this.queueCredential(id, 'saveDeviceStoreKey', () => writeDeviceStoreKey(key))
   }
 
   readText(id: number): void {

@@ -12,6 +12,9 @@ import {
   linkOpenParamsSchema,
   storageReadParamsSchema
 } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-native-verbs'
+import { BRIDGE_STORE_VERB } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-store-verb'
+import { BRIDGE_HAPTICS_GRANT } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-haptics-notify'
+import { serveDeviceStoreVerb } from '../src/mobile-web-shell/native-capabilities/device-store-verb-server'
 import { BRIDGE_SCREENCAST_BINARY_GRANT } from '../src/mobile-web-shell/bridge/screencast/bridge-screencast-grant'
 import {
   matchesRoutePattern,
@@ -26,6 +29,9 @@ import {
 } from '../src/mobile-web-shell/page-storage/page-storage-keys'
 import type { HarmonyHost } from './runtime'
 import { requestHarmonyNative } from './native-request'
+import { serveHarmonyHaptic } from './adapters/harmony-haptics'
+import { processDeviceStore } from './adapters/harmony-device-store'
+import { openExternalLink } from './adapters/harmony-external-link'
 
 declare const ORCA_HARMONY_BUILD_ID: string
 declare const ORCA_HARMONY_PAGE_ORIGIN: string
@@ -39,6 +45,8 @@ const supported = new Set([
   'storage',
   'externalLink',
   BRIDGE_SCREENCAST_BINARY_GRANT,
+  BRIDGE_STORE_VERB,
+  BRIDGE_HAPTICS_GRANT,
   'native.clipboard.write',
   'native.link.open'
 ])
@@ -139,6 +147,9 @@ export function mountWorkspacePage(args: {
       }
     },
     serveNativeVerb: async (verb, params) => {
+      if (verb === BRIDGE_STORE_VERB) {
+        return serveDeviceStoreVerb(processDeviceStore(), host.id, params)
+      }
       if (verb === 'native.clipboard.write') {
         const { value } = clipboardWriteParamsSchema.parse(params)
         await requestHarmonyNative('copyText', value)
@@ -146,10 +157,7 @@ export function mountWorkspacePage(args: {
       }
       if (verb === 'native.link.open') {
         const { url } = linkOpenParamsSchema.parse(params)
-        const opened = await requestHarmonyNative('openLink', url).then(
-          () => true,
-          () => false
-        )
+        const opened = await openExternalLink(url)
         return { opened }
       }
       if (verb !== STORAGE_READ || !view.ownsHostArea) {
@@ -177,7 +185,7 @@ export function mountWorkspacePage(args: {
       return 'popped'
     },
     onExternalLink: args.onExternalLink,
-    onHaptic: () => {},
+    onHaptic: serveHarmonyHaptic,
     onPageBackClaim: () => {},
     onPageLocation: () => {},
     onRouteParamClear: (parameter, value) => {

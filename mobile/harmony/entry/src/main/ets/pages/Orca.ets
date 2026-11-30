@@ -66,7 +66,8 @@ struct Orca {
           methodList: ['socketOpen', 'socketSend', 'socketClose', 'loadCredential', 'saveCredential',
             'clearCredential', 'copyText', 'openLink', 'scanPairing', 'loadHostToken', 'saveHostToken',
             'deleteHostToken', 'readLegacyPairingCredential', 'deleteLegacyPairingCredential',
-            'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic'],
+            'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic',
+            'loadDeviceStoreKey', 'saveDeviceStoreKey'],
           controller: this.controller,
           permission: PROXY_PERMISSION
         })

@@ -11,22 +11,11 @@ import { mountWorkspacePage, workspaceRoute, type WorkspacePage } from './worksp
 import { syncHarmonyWindow } from './window-chrome'
 import { requestHarmonyNative } from './native-request'
 import { localize, pairingErrorMessage } from './picker-locale'
+import { installHarmonyBackHandler } from './adapters/harmony-back-handler'
+import { mountHarmonyRpcPool } from './adapters/harmony-rpc-client-provider'
+import { openExternalLink } from './adapters/harmony-external-link'
 
-declare global {
-  interface Window {
-    orcaHarmonyBack?: () => boolean
-  }
-}
-
-function node<T extends HTMLElement>(id: string, ctor: new () => T): T
-function node(id: string): HTMLElement
-function node(id: string, ctor: new () => HTMLElement = HTMLElement): HTMLElement {
-  const element = document.getElementById(id)
-  if (!(element instanceof ctor)) {
-    throw new Error(`Missing ${id}`)
-  }
-  return element
-}
+import { node } from './picker-elements'
 
 const pairing = node('pairing')
 const paired = node('paired')
@@ -152,8 +141,10 @@ function openWorkspace(route: BridgeInitRoute): void {
       openButton.focus()
     },
     onExternalLink: (url) => {
-      void requestHarmonyNative('openLink', url).catch(() => {
-        showNotice(localize('This link could not open on HarmonyOS.', '鸿蒙版无法打开此链接。'))
+      void openExternalLink(url).then((opened) => {
+        if (!opened) {
+          showNotice(localize('This link could not open on HarmonyOS.', '鸿蒙版无法打开此链接。'))
+        }
       })
     }
   })
@@ -178,7 +169,10 @@ async function restore(): Promise<void> {
   error('')
   updatePicker()
   try {
-    connection = await restoreHarmonyHost()
+    await mountHarmonyRpcPool()
+    const restored = await restoreHarmonyHost()
+    connection?.dispose()
+    connection = restored
     restoreFailed = false
   } catch (cause) {
     restoreFailed = true
@@ -204,7 +198,9 @@ async function pair(): Promise<void> {
     pairButton.textContent = localize('Connecting…', '正在连接…')
   }, 200)
   try {
-    connection = await connectHarmonyHost(codeInput.value)
+    const pairedHost = await connectHarmonyHost(codeInput.value)
+    connection?.dispose()
+    connection = pairedHost
     codeInput.value = ''
   } catch (cause) {
     error(pairingErrorMessage(cause))
@@ -226,7 +222,7 @@ async function forget(): Promise<void> {
   updatePicker()
   try {
     await clearHarmonyHost()
-    connection?.client.close()
+    connection?.dispose()
     connection = null
     restoreFailed = false
     codeInput.value = ''
@@ -299,12 +295,12 @@ retryButton.addEventListener('click', () => {
 })
 node('notice-close').addEventListener('click', () => showNotice(''))
 
-window.orcaHarmonyBack = () => {
+function handlePickerBack(): boolean {
   if (forgetDialog.open) {
     forgetDialog.close()
   } else if (!notice.hidden) {
     showNotice('')
-  } else if (workspace !== null) {
+  } else if (workspace) {
     if (!workspace.back()) {
       backToPreviousRoute()
     }
@@ -314,5 +310,6 @@ window.orcaHarmonyBack = () => {
   return true
 }
 
+installHarmonyBackHandler({ fallbacks: [handlePickerBack] })
 syncHarmonyWindow()
 void restore()

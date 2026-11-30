@@ -1,5 +1,5 @@
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as esbuild from 'esbuild'
 import {
@@ -16,6 +16,53 @@ const outDir = join(harmony, 'entry/src/main/resources/rawfile/orca')
 const icon = join(mobile, 'assets/icon.png')
 const shellOrigin = 'https://orca.app.local'
 const pageOrigin = 'https://orca-mobile.app.local'
+const harmonyAdapters = join(source, 'adapters')
+
+const harmonyAliasTargets = new Map(
+  Object.entries({
+    'src/transport/rpc/direct-rpc-connect': 'harmony-direct-rpc-connect.ts',
+    'src/host-credentials/host-device-token-store': 'harmony-host-device-token-store.ts',
+    'src/device-store/device-store': 'harmony-device-store.ts',
+    'src/platform/haptics/haptics': 'harmony-haptics.ts',
+    'src/platform/keyboard/keyboard-occlusion': 'harmony-keyboard-source.ts',
+    'src/platform/clipboard/clipboard': 'harmony-clipboard.ts',
+    'src/platform/external-links/external-link': 'harmony-external-link.ts',
+    'src/notifications/mobile-notifications': 'harmony-noop-seams.ts',
+    'src/home/use-home-spare-page': 'harmony-noop-seams.ts',
+    'modules/orca-mobile-web-shell/src/index': 'harmony-noop-seams.ts',
+    'src/app-update/app-update-runtime': 'harmony-app-update.ts'
+  }).map(([from, to]) => [join(mobile, from), join(harmonyAdapters, to)])
+)
+
+for (const name of [
+  'transport/connection/client-context.tsx',
+  'query/orca-query-provider.tsx',
+  'host-catalog/host-store.ts',
+  'host-catalog/host-removal-lifecycle.ts'
+]) {
+  harmonyAliasTargets.set(
+    join(mobile, 'src', name.replace(/\.tsx?$/, '')),
+    join(mobile, 'src', name)
+  )
+}
+
+function harmonyModulePlugin() {
+  return {
+    name: 'orca-harmony-module-aliases',
+    setup(build) {
+      build.onResolve({ filter: /^\./ }, (args) => {
+        const redirected = harmonyAliasTargets.get(resolve(args.resolveDir, args.path))
+        if (!redirected || redirected === args.importer) {
+          return undefined
+        }
+        return { path: redirected, namespace: 'file', sideEffects: true }
+      })
+      build.onResolve({ filter: /^react-native-reanimated$/ }, () => ({
+        path: join(source, 'reanimated-harmony.mjs')
+      }))
+    }
+  }
+}
 
 async function bundleHarmonyEntry(manifest, staging) {
   const { plugins, alias, define, ...options } = mobileWebAppBuildOptions(manifest.routes)
@@ -31,9 +78,13 @@ async function bundleHarmonyEntry(manifest, staging) {
     splitting: false,
     publicPath: '/',
     write: true,
-    plugins: plugins.filter(({ name }) => name !== 'orca-route-manifest'),
+    plugins: [
+      harmonyModulePlugin(),
+      ...plugins.filter(({ name }) => name !== 'orca-route-manifest')
+    ],
     alias: {
       ...alias,
+      'react-native': join(harmonyAdapters, 'harmony-react-native.mjs'),
       '@react-native-async-storage/async-storage': join(source, 'shell-storage.ts')
     },
     define: {

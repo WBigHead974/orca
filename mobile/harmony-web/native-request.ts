@@ -16,10 +16,31 @@ window.orcaHarmonyNativeResult = ({ id, operation, ok, value }) => {
   }
 }
 
-export function requestHarmonyNative(
-  operation: HarmonyNativeOperation,
-  value = ''
-): Promise<string | null> {
+type RequestArgs =
+  | [
+      operation:
+        | 'load'
+        | 'clear'
+        | 'scanPairing'
+        | 'readLegacyPairingCredential'
+        | 'deleteLegacyPairingCredential'
+        | 'readText'
+        | 'loadDeviceStoreKey'
+    ]
+  | [
+      operation:
+        | 'save'
+        | 'copyText'
+        | 'openLink'
+        | 'loadHostToken'
+        | 'deleteHostToken'
+        | 'saveDeviceStoreKey',
+      value: string
+    ]
+  | [operation: 'saveHostToken', hostId: string, token: string]
+
+export function requestHarmonyNative(...args: RequestArgs): Promise<string | null> {
+  const [operation, value, token] = args
   return new Promise((resolve, reject) => {
     const id = ++nextRequestId
     const complete = (ok: boolean, storedValue?: string) => {
@@ -53,6 +74,30 @@ export function requestHarmonyNative(
           break
         case 'scanPairing':
           native.scanPairing(id)
+          break
+        case 'loadHostToken':
+          native.loadHostToken(id, value)
+          break
+        case 'saveHostToken':
+          native.saveHostToken(id, value, token)
+          break
+        case 'deleteHostToken':
+          native.deleteHostToken(id, value)
+          break
+        case 'readLegacyPairingCredential':
+          native.readLegacyPairingCredential(id)
+          break
+        case 'deleteLegacyPairingCredential':
+          native.deleteLegacyPairingCredential(id)
+          break
+        case 'readText':
+          native.readText(id)
+          break
+        case 'loadDeviceStoreKey':
+          native.loadDeviceStoreKey(id)
+          break
+        case 'saveDeviceStoreKey':
+          native.saveDeviceStoreKey(id, value)
           break
       }
     } catch {
