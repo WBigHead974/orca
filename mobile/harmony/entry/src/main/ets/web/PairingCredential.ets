@@ -3,9 +3,40 @@ import { asset } from '@kit.AssetStoreKit'
 import { BusinessError } from '@kit.BasicServicesKit'
 
 export const PAIRING_CREDENTIAL_MAX_BYTES = 1024
-const alias = new util.TextEncoder().encodeInto('orca-harmony-direct-pairing')
+const legacyAlias = new util.TextEncoder().encodeInto('orca-harmony-direct-pairing')
 
-export async function readPairingCredential(): Promise<string | undefined> {
+function hostTokenAlias(hostId: string): Uint8Array {
+  if (typeof hostId !== 'string' || hostId.length === 0 || hostId.length > 64 || /[^A-Za-z0-9_-]/.test(hostId)) {
+    throw new Error('Invalid host ID')
+  }
+  return new util.TextEncoder().encodeInto(`orca-harmony-token:${hostId}`)
+}
+
+export function readPairingCredential(): Promise<string | undefined> {
+  return readCredential(legacyAlias)
+}
+
+export function writePairingCredential(value: string): Promise<void> {
+  return writeCredential(legacyAlias, value)
+}
+
+export function deletePairingCredential(): Promise<void> {
+  return deleteCredential(legacyAlias)
+}
+
+export function readHostToken(hostId: string): Promise<string | undefined> {
+  return readCredential(hostTokenAlias(hostId))
+}
+
+export function writeHostToken(hostId: string, token: string): Promise<void> {
+  return writeCredential(hostTokenAlias(hostId), token)
+}
+
+export function deleteHostToken(hostId: string): Promise<void> {
+  return deleteCredential(hostTokenAlias(hostId))
+}
+
+async function readCredential(alias: Uint8Array): Promise<string | undefined> {
   const query: asset.AssetMap = new Map()
   query.set(asset.Tag.ALIAS, alias)
   query.set(asset.Tag.RETURN_TYPE, asset.ReturnType.ALL)
@@ -24,7 +55,7 @@ export async function readPairingCredential(): Promise<string | undefined> {
   }
 }
 
-export async function writePairingCredential(value: string): Promise<void> {
+async function writeCredential(alias: Uint8Array, value: string): Promise<void> {
   if (typeof value !== 'string' || value.length === 0 || value.length > PAIRING_CREDENTIAL_MAX_BYTES) {
     throw new Error('Invalid pairing credential length')
   }
@@ -41,7 +72,7 @@ export async function writePairingCredential(value: string): Promise<void> {
   await asset.add(record)
 }
 
-export async function deletePairingCredential(): Promise<void> {
+async function deleteCredential(alias: Uint8Array): Promise<void> {
   const query: asset.AssetMap = new Map()
   query.set(asset.Tag.ALIAS, alias)
   try {

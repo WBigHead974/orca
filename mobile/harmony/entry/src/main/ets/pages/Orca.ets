@@ -1,19 +1,29 @@
 import { common } from '@kit.AbilityKit'
 import { webview } from '@kit.ArkWeb'
 import { HarmonyWebBridge } from '../web/HarmonyWebBridge'
+import { HarmonyWindow } from '../web/HarmonyWindow'
 import { interceptNavigation, PROXY_PERMISSION, servePackagedPage, SHELL_PAGE_URL } from '../web/PackagedPages'
 
 @Entry
 @Component
 struct Orca {
   private controller = new webview.WebviewController()
-  private bridge = new HarmonyWebBridge(this.controller, () => this.abilityContext())
+  private shellWindow: HarmonyWindow = new HarmonyWindow(
+    (pixels: number): number => this.getUIContext().px2vp(pixels),
+    (): void => this.bridge.publishInsets()
+  )
+  private bridge: HarmonyWebBridge = new HarmonyWebBridge(this.controller, () => this.abilityContext(), this.shellWindow)
 
   private abilityContext(): common.UIAbilityContext {
     return this.getUIContext().getHostContext() as common.UIAbilityContext
   }
 
+  aboutToAppear(): void {
+    this.shellWindow.attach(this.abilityContext()).catch(() => {})
+  }
+
   aboutToDisappear(): void {
+    this.shellWindow.dispose()
     this.bridge.dispose()
   }
 
@@ -44,12 +54,19 @@ struct Orca {
             this.bridge.resetDocument()
           }
         })
+        .onPageEnd((event) => {
+          if (event.url === SHELL_PAGE_URL) {
+            this.bridge.documentReady()
+          }
+        })
         .onRenderExited(() => this.bridge.resetDocument())
         .javaScriptProxy({
           object: this.bridge,
           name: 'OrcaHarmonyNative',
           methodList: ['socketOpen', 'socketSend', 'socketClose', 'loadCredential', 'saveCredential',
-            'clearCredential', 'copyText', 'openLink', 'scanPairing'],
+            'clearCredential', 'copyText', 'openLink', 'scanPairing', 'loadHostToken', 'saveHostToken',
+            'deleteHostToken', 'readLegacyPairingCredential', 'deleteLegacyPairingCredential',
+            'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic'],
           controller: this.controller,
           permission: PROXY_PERMISSION
         })

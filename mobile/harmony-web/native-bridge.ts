@@ -18,6 +18,14 @@ export type HarmonySocketEvent =
   | { type: 'close'; code?: number; reason?: string }
   | { type: 'message'; payload: string; binary: boolean }
 
+export type HarmonyWindowInsets = {
+  top: number
+  right: number
+  bottom: number
+  left: number
+  keyboardHeight: number
+}
+
 export type HarmonyNative = {
   socketOpen(id: number, url: string): void
   socketSend(id: number, payload: string, binary: boolean): void
@@ -28,6 +36,8 @@ export type HarmonyNative = {
   copyText(id: number, text: string): void
   openLink(id: number, url: string): void
   scanPairing(id: number): void
+  getWindowInsets(): string
+  setSystemBarStyle(scheme: 'light' | 'dark'): void
 }
 
 declare global {
@@ -35,6 +45,7 @@ declare global {
     OrcaHarmonyNative?: HarmonyNative
     orcaHarmonyNativeResult?: (result: HarmonyNativeResult) => void
     orcaHarmonySocketEvent?: (id: number, event: HarmonySocketEvent) => void
+    orcaHarmonyInsets?: (insets: HarmonyWindowInsets) => void
   }
 }
 

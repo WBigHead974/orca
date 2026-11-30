@@ -8,6 +8,7 @@ import {
   type HarmonyHost
 } from './runtime'
 import { mountWorkspacePage, workspaceRoute, type WorkspacePage } from './workspace-page'
+import { syncHarmonyWindow } from './window-chrome'
 import { requestHarmonyNative } from './native-request'
 import { localize, pairingErrorMessage } from './picker-locale'
 
@@ -313,4 +314,5 @@ window.orcaHarmonyBack = () => {
   return true
 }
 
+syncHarmonyWindow()
 void restore()

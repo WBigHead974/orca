@@ -4,7 +4,7 @@ import { webSocket } from '@kit.NetworkKit'
 const MAX_REQUEST_BYTES = 1024 * 1024
 const MAX_REPLY_BYTES = 8 * 1024 * 1024 + 64
 const MAX_PENDING_SEND_BYTES = 4 * MAX_REQUEST_BYTES
-const MAX_SOCKETS = 8
+const MAX_SOCKETS = 24
 
 export interface HarmonySocketEvent {
   type: 'open' | 'close' | 'error' | 'message'

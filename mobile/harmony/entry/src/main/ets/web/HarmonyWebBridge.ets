@@ -2,11 +2,19 @@ import { common } from '@kit.AbilityKit'
 import { url } from '@kit.ArkTS'
 import { webview } from '@kit.ArkWeb'
 import { pasteboard } from '@kit.BasicServicesKit'
+import { vibrator } from '@kit.SensorServiceKit'
 import { HarmonySocketEvent, HarmonySockets } from './HarmonySockets'
-import { deletePairingCredential, readPairingCredential, writePairingCredential } from './PairingCredential'
+import { HarmonyWindow } from './HarmonyWindow'
+import {
+  deleteHostToken, deletePairingCredential, readHostToken, readPairingCredential, writeHostToken, writePairingCredential
+} from './PairingCredential'
 import { scanPairingCode } from './PairingScanner'
 
-type NativeOperation = 'load' | 'save' | 'clear' | 'copyText' | 'openLink' | 'scanPairing'
+type NativeOperation = 'load' | 'save' | 'clear' | 'copyText' | 'openLink' | 'scanPairing' |
+  'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
+  'deleteLegacyPairingCredential' | 'readText'
+
+const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
 interface NativeResult {
   id: number
@@ -19,13 +27,16 @@ export class HarmonyWebBridge {
   private readonly controller: webview.WebviewController
   private readonly sockets: HarmonySockets
   private readonly context: () => common.UIAbilityContext
+  private readonly shellWindow: HarmonyWindow
   private active = true
   private document = 0
+  private ready = false
   private credentialWork: Promise<void> = Promise.resolve()
 
-  constructor(controller: webview.WebviewController, context: () => common.UIAbilityContext) {
+  constructor(controller: webview.WebviewController, context: () => common.UIAbilityContext, shellWindow: HarmonyWindow) {
     this.controller = controller
     this.context = context
+    this.shellWindow = shellWindow
     this.sockets = new HarmonySockets((id, event) => {
       this.deliverSocketEvent(id, event)
     })
@@ -67,15 +78,91 @@ export class HarmonyWebBridge {
     })
   }
 
+  loadHostToken(id: number, hostId: string): void {
+    this.queueCredential(id, 'loadHostToken', () => readHostToken(hostId))
+  }
+
+  saveHostToken(id: number, hostId: string, token: string): void {
+    this.queueCredential(id, 'saveHostToken', async () => {
+      await writeHostToken(hostId, token)
+      return undefined
+    })
+  }
+
+  deleteHostToken(id: number, hostId: string): void {
+    this.queueCredential(id, 'deleteHostToken', async () => {
+      await deleteHostToken(hostId)
+      return undefined
+    })
+  }
+
+  readLegacyPairingCredential(id: number): void {
+    this.queueCredential(id, 'readLegacyPairingCredential', readPairingCredential)
+  }
+
+  deleteLegacyPairingCredential(id: number): void {
+    this.queueCredential(id, 'deleteLegacyPairingCredential', async () => {
+      await deletePairingCredential()
+      return undefined
+    })
+  }
+
   copyText(id: number, text: string): void {
     this.runNativeRequest(id, 'copyText', async () => {
-      if (typeof text !== 'string' || text.length > 640 * 1024) {
+      if (typeof text !== 'string' || text.length > MAX_CLIPBOARD_TEXT_LENGTH) {
         throw new Error('Invalid clipboard text')
       }
       const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text)
       await pasteboard.getSystemPasteboard().setData(data)
       return undefined
     }).catch(() => {})
+  }
+
+  readText(id: number): void {
+    this.runNativeRequest(id, 'readText', async () => {
+      // Ordinary app builds can fall back to the system edit menu when direct reads are denied.
+      const data = await pasteboard.getSystemPasteboard().getData()
+      if (data.getPrimaryMimeType() !== pasteboard.MIMETYPE_TEXT_PLAIN) {
+        return undefined
+      }
+      const text = data.getPrimaryText()
+      if (typeof text !== 'string' || text.length > MAX_CLIPBOARD_TEXT_LENGTH) {
+        return undefined
+      }
+      return text
+    }).catch(() => {})
+  }
+
+  triggerHaptic(kind: string): void {
+    if (!this.active) {
+      return
+    }
+    const effectId = hapticEffect(kind)
+    if (effectId !== undefined) {
+      this.vibrate(effectId).catch(() => {})
+    }
+  }
+
+  getWindowInsets(): string {
+    return this.active ? JSON.stringify(this.shellWindow.readInsets()) : ''
+  }
+
+  setSystemBarStyle(scheme: string): void {
+    if (this.active && (scheme === 'light' || scheme === 'dark')) {
+      this.shellWindow.setSystemBarStyle(scheme)
+    }
+  }
+
+  documentReady(): void {
+    this.ready = true
+    this.publishInsets()
+  }
+
+  publishInsets(): void {
+    if (this.active && this.ready) {
+      const insets = this.getWindowInsets()
+      this.evaluate(`window.orcaHarmonyInsets?.(${scriptValue(insets)})`).catch(() => {})
+    }
   }
 
   openLink(id: number, address: string): void {
@@ -109,6 +196,7 @@ export class HarmonyWebBridge {
 
   resetDocument(): void {
     this.document += 1
+    this.ready = false
     this.sockets.reset()
   }
 
@@ -154,6 +242,27 @@ export class HarmonyWebBridge {
 
   private async evaluate(source: string): Promise<string> {
     return this.controller.runJavaScript(source)
+  }
+
+  private async vibrate(effectId: vibrator.HapticFeedback): Promise<void> {
+    await vibrator.startVibration({ type: 'preset', effectId }, { usage: 'touch' })
+  }
+}
+
+function hapticEffect(kind: string): vibrator.HapticFeedback | undefined {
+  switch (kind) {
+    case 'selection':
+    case 'light':
+    case 'success':
+      return vibrator.HapticFeedback.EFFECT_SOFT
+    case 'medium':
+    case 'heavy':
+      return vibrator.HapticFeedback.EFFECT_HARD
+    case 'warning':
+    case 'error':
+      return vibrator.HapticFeedback.EFFECT_SHARP
+    default:
+      return undefined
   }
 }
 
