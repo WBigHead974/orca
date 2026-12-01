@@ -1,7 +1,4 @@
 export type HarmonyNativeOperation =
-  | 'load'
-  | 'save'
-  | 'clear'
   | 'copyText'
   | 'openLink'
   | 'scanPairing'
@@ -47,9 +44,6 @@ export type HarmonyNative = {
   socketOpen(id: number, url: string): void
   socketSend(id: number, payload: string, binary: boolean): void
   socketClose(id: number): void
-  loadCredential(id: number): void
-  saveCredential(id: number, value: string): void
-  clearCredential(id: number): void
   copyText(id: number, text: string): void
   openLink(id: number, url: string): void
   scanPairing(id: number): void

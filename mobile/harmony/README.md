@@ -2,6 +2,10 @@
 
 The HarmonyOS app packages Orca’s shared mobile screens and runs them in an ArkWeb view. The HarmonyOS shell opens native WebSocket connections and stores each host’s device token in Asset Store. The app uses the same encrypted RPC protocol as Orca on iOS and Android.
 
+Home includes Feed, Bots, Agents, Usage, and Automations. Feed shows reachable computers and their workspace counts. Long-press a computer to reconnect, disconnect, edit its name or address, view its connection log, or remove it. The **New workspace** button opens the workspace drawer directly with one connected computer and lets you choose a computer when several are connected. The paired host must support the feature for Orca to show its data or actions.
+
+Open **Settings** from Feed to set appearance, language, terminal font and keys, chat text, and link handling. Appearance and language changes also reach open workspace pages. Settings includes host checks, connection logs, and About.
+
 ## Build and install
 
 Use Node.js 24, the repository’s pinned pnpm, and DevEco Studio with the HarmonyOS NEXT 5.0.0 SDK (API 12) or a compatible newer SDK. Run these commands from the repository root.
@@ -22,3 +26,15 @@ Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the 
 4. Select a computer and open a workspace to view its agent chats or terminal. Use the system Back gesture to return to the workspace list or Home.
 
 HarmonyOS supports multiple hosts reachable by direct connection. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Cloud relay, push notifications, voice dictation, and native attachment picking are outside the initial scope.
+
+## Verify on a device
+
+Run `pnpm build:harmony-web` and `timeout 900 pnpm check:changed` from the repository root. To run only the HarmonyOS regression tests while iterating, use the mobile test command.
+
+```sh
+ORCA_BACKGROUND_LAUNCH=1 timeout 900 pnpm --dir mobile test harmony --maxWorkers=2
+```
+
+With the phone unlocked and USB debugging enabled, use `hdc list targets` to find the device and `hdc -t <target> install -r <signed-hap>` to update the app. Install over the previous build with the same signing identity to exercise migration of an existing single-computer pairing.
+
+Use a separate test installation for the unpaired Home check. On the device, verify QR scan and pasted pairing, switching between two computers, Home tab actions with suitable host data, workspace creation and return navigation, and preference restoration after restarting the app.

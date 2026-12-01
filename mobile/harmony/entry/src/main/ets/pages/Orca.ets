@@ -64,8 +64,8 @@ struct Orca {
         .javaScriptProxy({
           object: this.bridge,
           name: 'OrcaHarmonyNative',
-          methodList: ['socketOpen', 'socketSend', 'socketClose', 'loadCredential', 'saveCredential',
-            'clearCredential', 'copyText', 'openLink', 'scanPairing', 'loadHostToken', 'saveHostToken',
+          methodList: ['socketOpen', 'socketSend', 'socketClose', 'copyText', 'openLink', 'scanPairing',
+            'loadHostToken', 'saveHostToken',
             'deleteHostToken', 'readLegacyPairingCredential', 'deleteLegacyPairingCredential',
             'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic',
             'loadDeviceStoreKey', 'saveDeviceStoreKey'],

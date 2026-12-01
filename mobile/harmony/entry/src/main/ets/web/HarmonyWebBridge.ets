@@ -6,12 +6,12 @@ import { vibrator } from '@kit.SensorServiceKit'
 import { HarmonySocketEvent, HarmonySockets } from './HarmonySockets'
 import { HarmonyWindow } from './HarmonyWindow'
 import {
-  deleteHostToken, deletePairingCredential, readDeviceStoreKey, readHostToken, readPairingCredential,
-  writeDeviceStoreKey, writeHostToken, writePairingCredential
+  deleteHostToken, deleteLegacyPairingCredential, readDeviceStoreKey, readHostToken, readLegacyPairingCredential,
+  writeDeviceStoreKey, writeHostToken
 } from './PairingCredential'
 import { scanPairingCode } from './PairingScanner'
 
-type NativeOperation = 'load' | 'save' | 'clear' | 'copyText' | 'openLink' | 'scanPairing' |
+type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
   'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey'
 
@@ -61,24 +61,6 @@ export class HarmonyWebBridge {
     }
   }
 
-  loadCredential(id: number): void {
-    this.queueCredential(id, 'load', readPairingCredential)
-  }
-
-  saveCredential(id: number, ticket: string): void {
-    this.queueCredential(id, 'save', async () => {
-      await writePairingCredential(ticket)
-      return undefined
-    })
-  }
-
-  clearCredential(id: number): void {
-    this.queueCredential(id, 'clear', async () => {
-      await deletePairingCredential()
-      return undefined
-    })
-  }
-
   loadHostToken(id: number, hostId: string): void {
     this.queueCredential(id, 'loadHostToken', () => readHostToken(hostId))
   }
@@ -98,12 +80,12 @@ export class HarmonyWebBridge {
   }
 
   readLegacyPairingCredential(id: number): void {
-    this.queueCredential(id, 'readLegacyPairingCredential', readPairingCredential)
+    this.queueCredential(id, 'readLegacyPairingCredential', readLegacyPairingCredential)
   }
 
   deleteLegacyPairingCredential(id: number): void {
     this.queueCredential(id, 'deleteLegacyPairingCredential', async () => {
-      await deletePairingCredential()
+      await deleteLegacyPairingCredential()
       return undefined
     })
   }

@@ -37,15 +37,11 @@ function hostTokenAlias(hostId: string): Uint8Array {
   return new util.TextEncoder().encodeInto(`orca-harmony-token:${hostId}`)
 }
 
-export function readPairingCredential(): Promise<string | undefined> {
+export function readLegacyPairingCredential(): Promise<string | undefined> {
   return readCredential(legacyAlias)
 }
 
-export function writePairingCredential(value: string): Promise<void> {
-  return writeCredential(legacyAlias, value)
-}
-
-export function deletePairingCredential(): Promise<void> {
+export function deleteLegacyPairingCredential(): Promise<void> {
   return deleteCredential(legacyAlias)
 }
 

@@ -19,8 +19,6 @@ window.orcaHarmonyNativeResult = ({ id, operation, ok, value }) => {
 type RequestArgs =
   | [
       operation:
-        | 'load'
-        | 'clear'
         | 'scanPairing'
         | 'readLegacyPairingCredential'
         | 'deleteLegacyPairingCredential'
@@ -29,7 +27,6 @@ type RequestArgs =
     ]
   | [
       operation:
-        | 'save'
         | 'copyText'
         | 'openLink'
         | 'loadHostToken'
@@ -57,15 +54,6 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
     try {
       const native = harmonyNative()
       switch (operation) {
-        case 'load':
-          native.loadCredential(id)
-          break
-        case 'save':
-          native.saveCredential(id, value)
-          break
-        case 'clear':
-          native.clearCredential(id)
-          break
         case 'copyText':
           native.copyText(id, value)
           break

@@ -16,7 +16,7 @@ import { startMobileAppearance } from '../src/theme/mobile-appearance'
 import { Alert } from './adapters/harmony-alert-host'
 import { installHarmonyBackHandler } from './adapters/harmony-back-handler'
 import { HarmonyRpcClientProvider } from './adapters/harmony-rpc-client-provider'
-import { node } from './picker-elements'
+import { node } from './shell-elements'
 import {
   HarmonyAboutScreen,
   HarmonyConnectionLogScreen,
