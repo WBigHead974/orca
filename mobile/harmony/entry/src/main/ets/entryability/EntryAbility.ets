@@ -1,8 +1,13 @@
 import { UIAbility } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
+import { agentLiveView } from '../web/AgentLiveView'
 
 export default class EntryAbility extends UIAbility {
+  onDestroy(): void {
+    void agentLiveView.sync('')
+  }
+
   onWindowStageCreate(stage: window.WindowStage): void {
     this.loadOrca(stage).catch(() => hilog.error(0x0000, 'Orca', 'Unable to load the Orca page'))
   }

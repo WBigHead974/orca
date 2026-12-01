@@ -17,6 +17,9 @@ import { Alert } from './adapters/harmony-alert-host'
 import { installHarmonyBackHandler } from './adapters/harmony-back-handler'
 import { HarmonyRpcClientProvider } from './adapters/harmony-rpc-client-provider'
 import { node } from './shell-elements'
+import { HarmonyAgentLiveView } from './live-view/HarmonyAgentLiveView'
+import { HarmonyLiveViewSettings } from './live-view/HarmonyLiveViewSettings'
+import { useAgentLiveViewEnabled } from './live-view/live-view-preference'
 import {
   HarmonyAboutScreen,
   HarmonyConnectionLogScreen,
@@ -56,6 +59,7 @@ let openWorkspace: { id: number; close: () => void } | undefined
 
 const settingsScreens = new Map([
   ['/settings', HarmonySettingsMenu],
+  ['/live-view', HarmonyLiveViewSettings],
   ['/appearance-settings', AppearanceSettingsScreen],
   ['/terminal-settings', TerminalSettingsScreen],
   ['/terminal-font-settings', TerminalFontSettingsScreen],
@@ -90,6 +94,7 @@ function shellRouteScreen(entry: HarmonyRouteEntry) {
 }
 
 function HarmonyApp() {
+  const liveViewEnabled = useAgentLiveViewEnabled()
   const { stack, current } = useSyncExternalStore(router.subscribe, router.getSnapshot)
   const overlay = current.kind === 'overlay' || isHarmonyWorkspaceOverlay(current)
   const homeVisible = current.kind === 'home' || overlay
@@ -101,7 +106,12 @@ function HarmonyApp() {
         <div className="mobile-screen" hidden={!homeVisible} inert={current.kind !== 'home'}>
           <HarmonyRouteProvider entry={stack[0]}>
             <SideSafeArea>
-              <MobileHomeScreen />
+              <MobileHomeScreen
+                keepAgentStatusLive={liveViewEnabled}
+                renderAgentStatus={(data) => (
+                  <HarmonyAgentLiveView data={data} enabled={liveViewEnabled} />
+                )}
+              />
             </SideSafeArea>
           </HarmonyRouteProvider>
         </div>

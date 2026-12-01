@@ -7,6 +7,7 @@ const shellScreens = new Set([
   '/appearance-settings',
   '/browser-settings',
   '/connection-log',
+  '/live-view',
   '/native-chat-settings',
   '/settings',
   '/terminal-font-settings',

@@ -11,11 +11,12 @@ import {
 } from './PairingCredential'
 import { scanPairingCode } from './PairingScanner'
 import { requestRelayDirector } from './RelayDirector'
+import { agentLiveView, agentLiveViewAvailable } from './AgentLiveView'
 
 type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
   'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey' |
-  'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector'
+  'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector' | 'syncAgentLiveView' | 'agentLiveViewAvailable'
 
 const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
@@ -193,6 +194,14 @@ export class HarmonyWebBridge {
       await this.context().openLink(parsed.toString(), { appLinkingOnly: false })
       return undefined
     }).catch(() => {})
+  }
+
+  syncAgentLiveView(id: number, payload: string): void {
+    this.runNativeRequest(id, 'syncAgentLiveView', () => agentLiveView.sync(payload, this.context())).catch(() => {})
+  }
+
+  agentLiveViewAvailable(id: number): void {
+    this.runNativeRequest(id, 'agentLiveViewAvailable', agentLiveViewAvailable).catch(() => {})
   }
 
   scanPairing(id: number): void {

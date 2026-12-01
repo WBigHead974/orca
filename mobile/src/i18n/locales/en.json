@@ -8931,6 +8931,19 @@
     "cloneFailedLine": "Couldn’t clone {{name}}."
   },
   "harmony": {
+    "liveView": {
+      "settings": "Live View",
+      "enable": "Show agent status",
+      "description": "Shows how many agents are running or need your attention. Updates while Orca is open and connected.",
+      "systemDisabled": "Turn on Live View for Orca in HarmonyOS settings.",
+      "entitlementRequired": "This build needs Huawei Live View access on this device.",
+      "unavailable": "HarmonyOS could not update the Live View ({{code}}).",
+      "agentsTitle": "Orca agents",
+      "needsAttention": "Needs you: {{total}}",
+      "running": "Running: {{total}}",
+      "summary": "{{running}} running · {{attention}} need you",
+      "paused": "Updates paused"
+    },
     "shell": {
       "screenUnavailable": "This screen is unavailable on HarmonyOS.",
       "noPairedComputers": "No paired computers are available.",

@@ -27,6 +27,12 @@ Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the 
 
 HarmonyOS supports multiple hosts over LAN, Tailscale, or Orca Relay. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Push notifications, voice dictation, and native attachment picking are outside the initial scope.
 
+## Agent Live View
+
+Enable **Settings → Live View → Show agent status** to display running and waiting agent counts in the system capsule and card. Counts come from connected hosts. Orca updates the view while in the foreground, marks it paused when backgrounded, and closes it when the observed activity ends. Updates while HarmonyOS suspends the app require Push Kit integration.
+
+For device testing, [register the device by its app-specific Push Token in AppGallery Connect](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/liveview-joint-commission-test). Huawei may take up to 24 hours to activate test access. For release, [request Live View entitlement](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/liveview-rights) for the `PROGRESS` scenario and regenerate the signing profile.
+
 ## Verify on a device
 
 Run `pnpm build:harmony-web` and `timeout 900 pnpm check:changed` from the repository root. To run only the HarmonyOS regression tests while iterating, use the mobile test command.

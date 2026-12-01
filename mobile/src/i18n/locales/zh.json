@@ -8848,6 +8848,19 @@
     "cloneFailedLine": "无法克隆 {{name}}。"
   },
   "harmony": {
+    "liveView": {
+      "settings": "实况窗",
+      "enable": "显示智能体状态",
+      "description": "显示正在运行和需要你处理的智能体数量。Orca 在前台且已连接时更新。",
+      "systemDisabled": "请在鸿蒙系统设置中为 Orca 开启实况窗。",
+      "entitlementRequired": "当前安装包需要在此设备上开通华为实况窗权益。",
+      "unavailable": "鸿蒙系统无法更新实况窗（{{code}}）。",
+      "agentsTitle": "Orca 智能体",
+      "needsAttention": "待处理 {{total}}",
+      "running": "运行中 {{total}}",
+      "summary": "{{running}} 个运行中 · {{attention}} 个待处理",
+      "paused": "更新已暂停"
+    },
     "shell": {
       "screenUnavailable": "鸿蒙版暂未提供此页面。",
       "noPairedComputers": "没有可用的已配对电脑。",
