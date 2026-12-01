@@ -5,6 +5,8 @@ import { BusinessError } from '@kit.BasicServicesKit'
 export const PAIRING_CREDENTIAL_MAX_BYTES = 1024
 const legacyAlias = new util.TextEncoder().encodeInto('orca-harmony-direct-pairing')
 const deviceStoreAlias = new util.TextEncoder().encodeInto('orca-harmony-device-store-key-v1')
+const relayJournalKey = 'orca.mobile-relay.pairing-journal.v1'
+const relayHostKey = /^orca\.mobile-relay\.(?:credentials|direct-upgrade)\.[A-Za-z0-9_-]{1,64}$/
 
 export function readDeviceStoreKey(): Promise<string | undefined> {
   return readCredential(deviceStoreAlias)
@@ -55,6 +57,25 @@ export function writeHostToken(hostId: string, token: string): Promise<void> {
 
 export function deleteHostToken(hostId: string): Promise<void> {
   return deleteCredential(hostTokenAlias(hostId))
+}
+
+export async function readRelaySecret(key: string): Promise<string | undefined> {
+  return readCredential(relaySecretAlias(key))
+}
+
+export async function writeRelaySecret(key: string, value: string): Promise<void> {
+  return writeCredential(relaySecretAlias(key), value)
+}
+
+export async function deleteRelaySecret(key: string): Promise<void> {
+  return deleteCredential(relaySecretAlias(key))
+}
+
+function relaySecretAlias(key: string): Uint8Array {
+  if (typeof key !== 'string' || (key !== relayJournalKey && !relayHostKey.test(key))) {
+    throw new Error('Invalid relay secret key')
+  }
+  return new util.TextEncoder().encodeInto(key)
 }
 
 async function readCredential(alias: Uint8Array): Promise<string | undefined> {

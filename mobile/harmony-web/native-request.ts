@@ -31,13 +31,16 @@ type RequestArgs =
         | 'openLink'
         | 'loadHostToken'
         | 'deleteHostToken'
-        | 'saveDeviceStoreKey',
+        | 'saveDeviceStoreKey'
+        | 'loadRelaySecret'
+        | 'deleteRelaySecret',
       value: string
     ]
-  | [operation: 'saveHostToken', hostId: string, token: string]
+  | [operation: 'saveHostToken' | 'saveRelaySecret', key: string, secret: string]
+  | [operation: 'resolveRelayDirector', endpoint: string, body: string, timeoutMs: number]
 
 export function requestHarmonyNative(...args: RequestArgs): Promise<string | null> {
-  const [operation, value, token] = args
+  const [operation, value, payload, timeoutMs] = args
   return new Promise((resolve, reject) => {
     const id = ++nextRequestId
     const complete = (ok: boolean, storedValue?: string) => {
@@ -49,7 +52,14 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
         reject(new Error(`HarmonyOS native operation failed: ${operation}`))
       }
     }
-    const timer = setTimeout(() => complete(false), operation === 'scanPairing' ? 300_000 : 10_000)
+    const timer = setTimeout(
+      () => complete(false),
+      operation === 'scanPairing'
+        ? 300_000
+        : operation === 'resolveRelayDirector'
+          ? timeoutMs + 1_000
+          : 10_000
+    )
     pending.set(id, { operation, complete })
     try {
       const native = harmonyNative()
@@ -67,7 +77,7 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
           native.loadHostToken(id, value)
           break
         case 'saveHostToken':
-          native.saveHostToken(id, value, token)
+          native.saveHostToken(id, value, payload)
           break
         case 'deleteHostToken':
           native.deleteHostToken(id, value)
@@ -86,6 +96,18 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
           break
         case 'saveDeviceStoreKey':
           native.saveDeviceStoreKey(id, value)
+          break
+        case 'loadRelaySecret':
+          native.loadRelaySecret(id, value)
+          break
+        case 'saveRelaySecret':
+          native.saveRelaySecret(id, value, payload)
+          break
+        case 'deleteRelaySecret':
+          native.deleteRelaySecret(id, value)
+          break
+        case 'resolveRelayDirector':
+          native.resolveRelayDirector(id, value, payload, timeoutMs)
           break
       }
     } catch {

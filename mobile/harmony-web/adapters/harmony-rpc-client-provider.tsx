@@ -7,10 +7,6 @@ import type { RpcClientContextValue } from '../../src/transport/connection/rpc-c
 import type { HostClientAcquisition } from '../../src/transport/connection/host-client-acquisition-registry'
 import type { HostProfile } from '../../src/host-catalog/host-profile'
 import type { RpcClient } from '../../src/transport/rpc/rpc-client-contract'
-import { watchHostRevocation } from '../../src/transport/connection/host-revocation-watch'
-import { setKeptBotsRevoked } from '../../src/bots/kept-server-bot-listings'
-import { setHostPairingRefused } from '../../src/host-descriptors/direct-pairing-installations'
-import { processDeviceStore } from './harmony-device-store'
 import { HarmonySafeAreaProvider } from './harmony-safe-area-context'
 import { OrcaQueryProvider } from '../../src/query/orca-query-provider'
 
@@ -26,63 +22,7 @@ function HarmonyRpcPoolBridge() {
       }
     }
   }, [pool])
-  useEffect(() => watchHarmonyHostRevocations(pool), [pool])
   return null
-}
-
-function watchHarmonyHostRevocations(pool: RpcClientContextValue): () => void {
-  const watches = new Map<RpcClient, () => void>()
-  const syncWatches = () => {
-    const clients = pool.getAllClients()
-    const current = new Set(clients.map(({ client }) => client))
-    for (const [client, stop] of watches) {
-      if (!current.has(client)) {
-        stop()
-        watches.delete(client)
-      }
-    }
-    for (const { hostId, client } of clients) {
-      if (watches.has(client)) {
-        continue
-      }
-      const { getActivePath, onConnectionPathChange } = client
-      if (!getActivePath || !onConnectionPathChange) {
-        continue
-      }
-      const watch = watchHostRevocation(
-        {
-          getState: client.getState,
-          onStateChange: client.onStateChange,
-          getActivePath,
-          isPairingRejected: () => pool.isPairingRejected(hostId),
-          onConnectionPathChange
-        },
-        (revoked) => {
-          applyHarmonyHostRevocation(hostId, revoked)
-        }
-      )
-      watches.set(client, watch)
-    }
-  }
-  const unsubscribeAll = pool.subscribeAllHosts(syncWatches)
-  syncWatches()
-  return () => {
-    unsubscribeAll()
-    for (const stop of watches.values()) {
-      stop()
-    }
-    watches.clear()
-  }
-}
-
-function applyHarmonyHostRevocation(hostId: string, revoked: boolean): void {
-  const store = processDeviceStore()
-  store.fenceHostCache(hostId, revoked)
-  setKeptBotsRevoked(hostId, revoked)
-  setHostPairingRefused(hostId, revoked)
-  if (revoked) {
-    void store.wipeHost(hostId, ['cache']).catch(() => undefined)
-  }
 }
 
 export function HarmonyRpcClientProvider({ children }: { children: ReactNode }) {

@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { Platform } from 'react-native'
 import {
   MobileRelayPairingJournalMetadataSchema,
   MobileRelayPairingJournalSecretsSchema,
@@ -8,6 +7,7 @@ import {
 } from './mobile-relay-pairing-journal'
 import {
   deletePairingKeychainItem,
+  hasNativePairingKeychain,
   readPairingKeychainItem,
   writePairingKeychainItem
 } from '../host-credentials/pairing-keychain'
@@ -196,7 +196,7 @@ function parseSecrets(raw: string) {
 }
 
 function requireNativeSecretStore(): void {
-  if (Platform.OS === 'web') {
+  if (!hasNativePairingKeychain) {
     throw new Error('Orca Relay pairing requires a native secret store')
   }
 }

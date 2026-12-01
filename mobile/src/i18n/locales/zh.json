@@ -8865,6 +8865,7 @@
       "unreachable": "无法连接 Orca 主机。请检查地址和网络后重试。",
       "invalidLink": "请输入 Orca 移动端配对链接。",
       "invalidDirectAddress": "请使用包含可直连主机地址的配对链接。",
+      "relayUnreachable": "无法通过 Orca Relay 配对。请确认电脑上的 Orca 正在运行，再生成新的配对码。",
       "saveFailed": "无法在这台设备上保存配对。",
       "readFailed": "无法读取已保存的配对。",
       "failed": "Orca 无法连接到电脑。"

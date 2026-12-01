@@ -9,8 +9,9 @@ import {
 import { latchHostToE2EEV2 } from './e2ee-v2-host-latch'
 import { MobileE2EEV2ClientSession } from './mobile-e2ee-v2-client-session'
 import { MobileE2EEV2PhysicalChannel } from './mobile-e2ee-v2-physical-channel'
-import { receiveBinaryAsBase64, websocketPayloadToUint8 } from './websocket-payload-bytes'
+import { websocketPayloadToUint8 } from './websocket-payload-bytes'
 import { relayConnectWebSocketUrl } from '../relay/mobile-relay-connect-url'
+import { openRelaySocket } from '../relay/relay-network'
 import { WsInboundMessageQueue } from '../../../../src/shared/network/websocket/ws-inbound-message-queue'
 
 // Native WebSockets normally emit close immediately after error or a relay-hello
@@ -64,7 +65,7 @@ export class MobileRelayE2eeLink {
       transport: 'relay',
       relayHostId: options.endpoint.relayHostId
     })
-    this.socket = (options.createSocket ?? ((url) => receiveBinaryAsBase64(new WebSocket(url))))(
+    this.socket = (options.createSocket ?? openRelaySocket)(
       relayConnectWebSocketUrl(options.endpoint.cellUrl, options.endpoint.relayHostId)
     )
     this.channel = new MobileE2EEV2PhysicalChannel({

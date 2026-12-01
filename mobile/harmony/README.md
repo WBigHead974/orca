@@ -21,11 +21,11 @@ Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the 
 ## Pair with Orca
 
 1. Open **Settings → Mobile** on the Orca host to show its QR code and pairing link. On a headless Orca server, use `orca pair --mobile` with an address reachable by the phone.
-2. Keep the phone and host on the same network or Tailnet. In Orca on the phone, choose **Scan code** and scan the QR code to pair. To enter the link, choose **Paste code**, paste the link, then confirm with **Pair** on the trust screen.
+2. Choose **Orca Relay** on the host for pairing across networks. For **LAN** pairing, keep the phone and host on the same network or Tailnet. In Orca on the phone, choose **Scan code** and scan the QR code. To enter the link, choose **Paste code**, paste the link, then confirm with **Pair** on the trust screen.
 3. Choose **Pair a computer** on Home to add another host. Pairing the same host again updates its existing entry.
 4. Select a computer and open a workspace to view its agent chats or terminal. Use the system Back gesture to return to the workspace list or Home.
 
-HarmonyOS supports multiple hosts reachable by direct connection. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Cloud relay, push notifications, voice dictation, and native attachment picking are outside the initial scope.
+HarmonyOS supports multiple hosts over LAN, Tailscale, or Orca Relay. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Push notifications, voice dictation, and native attachment picking are outside the initial scope.
 
 ## Verify on a device
 

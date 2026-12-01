@@ -6,14 +6,16 @@ import { vibrator } from '@kit.SensorServiceKit'
 import { HarmonySocketEvent, HarmonySockets } from './HarmonySockets'
 import { HarmonyWindow } from './HarmonyWindow'
 import {
-  deleteHostToken, deleteLegacyPairingCredential, readDeviceStoreKey, readHostToken, readLegacyPairingCredential,
-  writeDeviceStoreKey, writeHostToken
+  deleteHostToken, deleteLegacyPairingCredential, deleteRelaySecret, readDeviceStoreKey, readHostToken,
+  readLegacyPairingCredential, readRelaySecret, writeDeviceStoreKey, writeHostToken, writeRelaySecret
 } from './PairingCredential'
 import { scanPairingCode } from './PairingScanner'
+import { requestRelayDirector } from './RelayDirector'
 
 type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
-  'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey'
+  'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey' |
+  'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector'
 
 const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
@@ -77,6 +79,28 @@ export class HarmonyWebBridge {
       await deleteHostToken(hostId)
       return undefined
     })
+  }
+
+  loadRelaySecret(id: number, key: string): void {
+    this.queueCredential(id, 'loadRelaySecret', () => readRelaySecret(key))
+  }
+
+  saveRelaySecret(id: number, key: string, value: string): void {
+    this.queueCredential(id, 'saveRelaySecret', async () => {
+      await writeRelaySecret(key, value)
+      return undefined
+    })
+  }
+
+  deleteRelaySecret(id: number, key: string): void {
+    this.queueCredential(id, 'deleteRelaySecret', async () => {
+      await deleteRelaySecret(key)
+      return undefined
+    })
+  }
+
+  resolveRelayDirector(id: number, endpoint: string, body: string, timeoutMs: number): void {
+    this.runNativeRequest(id, 'resolveRelayDirector', () => requestRelayDirector(endpoint, body, timeoutMs)).catch(() => {})
   }
 
   readLegacyPairingCredential(id: number): void {

@@ -21,7 +21,10 @@ const harmonyAdapters = join(source, 'adapters')
 const harmonyAliasTargets = new Map(
   Object.entries({
     'src/transport/rpc/direct-rpc-connect': 'harmony-direct-rpc-connect.ts',
+    'src/transport/relay/relay-network': 'harmony-relay-network.ts',
+    'src/transport/connection/host-path-memory': 'harmony-host-path-memory.ts',
     'src/host-credentials/host-device-token-store': 'harmony-host-device-token-store.ts',
+    'src/host-credentials/pairing-keychain': 'harmony-pairing-keychain.ts',
     'src/device-store/device-store': 'harmony-device-store.ts',
     'src/platform/haptics/haptics': 'harmony-haptics.ts',
     'src/platform/keyboard/keyboard-occlusion': 'harmony-keyboard-source.ts',

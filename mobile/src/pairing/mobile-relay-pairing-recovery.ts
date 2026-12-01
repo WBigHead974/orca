@@ -1,4 +1,5 @@
 import { Platform } from 'react-native'
+import { hasNativePairingKeychain } from '../host-credentials/pairing-keychain'
 import type {
   DeviceCredentialInstalled,
   PairingGetEndpointsResult
@@ -60,7 +61,7 @@ const defaultDependencies: RecoveryDependencies = {
   connectRelay: connectMobileRelayForPairing,
   resolveInviteDirector: resolvePairingInviteThroughDirector,
   now: Date.now,
-  platform: Platform.OS
+  platform: hasNativePairingKeychain ? 'native' : Platform.OS
 }
 
 // Allow another invite lifetime after expiry so brief outages do not discard recoverable journals.

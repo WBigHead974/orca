@@ -8948,6 +8948,7 @@
       "unreachable": "Could not reach the Orca host. Check the address and network, then retry.",
       "invalidLink": "Enter an Orca mobile pairing link.",
       "invalidDirectAddress": "Use a pairing link with a reachable direct address.",
+      "relayUnreachable": "Could not pair through Orca Relay. Check that Orca is running on the computer and show a new pairing code.",
       "saveFailed": "Could not save the pairing on this device.",
       "readFailed": "Could not read the saved pairing.",
       "failed": "Orca could not connect to the computer."

@@ -6,12 +6,14 @@ import {
 import { sortHostsByLastConnected } from '../src/host-catalog/host-catalog-selection'
 import type { HostProfile } from '../src/host-catalog/host-profile'
 import { readStoredHostProfilesForMutation } from '../src/host-catalog/host-metadata-store'
-import { translate } from '../src/i18n/mobile-i18n'
 import { runKeyedSerializedOperation } from '../../src/shared/concurrency/keyed-serialized-operations'
 import type { PairingOffer } from '../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { classifyRemotePairingHostname } from '../../src/shared/remote-runtime/pairing/remote-pairing-address'
 import type { BridgeInitHost } from '../src/mobile-web-shell/bridge/protocol/bridge-envelope'
+import { PairingCodeRejectedError } from '../src/pairing/pairing-candidate-race'
 import { exchangePairingTicket } from '../src/pairing/pairing-ticket-exchange'
+import { recoverMobileRelayPairing } from '../src/pairing/mobile-relay-pairing-recovery'
+import { startPreProfilePairing } from '../src/pairing/pre-profile-pairing-coordinator'
 import { decodeHostStatusReply, readHostStatusReply } from '../src/query/host-status-query'
 import { evaluateCompat } from '../src/transport/connection/protocol-compat'
 import { startRuntimeStatusProbe } from '../src/transport/connection/runtime-status-probe'
@@ -20,6 +22,7 @@ import type { HostStatusReply } from '../src/transport/hosts/host-status-reply-s
 import { connect } from '../src/transport/rpc/direct-rpc-connect'
 import { AUTH_REJECTED } from '../src/transport/rpc/rpc-client-authentication-retry'
 import type { RpcClient } from '../src/transport/rpc/rpc-client-contract'
+import { HarmonyConnectionError } from './harmony-connection-error'
 import { requestHarmonyNative } from './native-request'
 import { createHarmonySocket } from './native-websocket'
 import { validateHarmonyCredential } from './pairing-credential'
@@ -49,54 +52,12 @@ export type HarmonyHost = {
   subscribeStatus: (listener: () => void) => () => void
 }
 
+export { harmonyConnectionErrorMessage } from './harmony-connection-error'
 export { isHarmonyLegacyPairingBlocked }
 
 const CONNECTION_TIMEOUT_MS = 22_000
+const RELAY_PAIRING_TIMEOUT_MS = 25_000
 const pairingPublicKeys = new Map<string, Promise<void>>()
-
-const connectionErrorCopy = {
-  phoneUpdate: () =>
-    translate('harmony.connection.phoneUpdate', 'Update Orca on this phone to connect.'),
-  hostUpdate: () =>
-    translate('harmony.connection.hostUpdate', 'Update Orca on the paired host to connect.'),
-  pairingRefused: () =>
-    translate(
-      'harmony.connection.pairingRefused',
-      'Pairing was refused. Create a new mobile pairing link.'
-    ),
-  unreachable: () =>
-    translate(
-      'harmony.connection.unreachable',
-      'Could not reach the Orca host. Check the address and network, then retry.'
-    ),
-  invalidLink: () =>
-    translate('harmony.connection.invalidLink', 'Enter an Orca mobile pairing link.'),
-  invalidDirectAddress: () =>
-    translate(
-      'harmony.connection.invalidDirectAddress',
-      'Use a pairing link with a reachable direct address.'
-    ),
-  saveFailed: () =>
-    translate('harmony.connection.saveFailed', 'Could not save the pairing on this device.'),
-  readFailed: () => translate('harmony.connection.readFailed', 'Could not read the saved pairing.'),
-  clearLegacyFailed: () =>
-    translate('harmony.startup.clearLegacyFailed', 'Could not clear the saved pairing. Try again.')
-}
-
-class HarmonyConnectionError extends Error {
-  constructor(readonly reason: keyof typeof connectionErrorCopy) {
-    super(reason)
-  }
-}
-
-export function harmonyConnectionErrorMessage(cause: unknown): string {
-  if (isHarmonyLegacyPairingBlocked(cause)) {
-    return translate('harmony.startup.legacyBlocked', 'Could not import the saved pairing.')
-  }
-  return cause instanceof HarmonyConnectionError
-    ? connectionErrorCopy[cause.reason]()
-    : translate('harmony.connection.failed', 'Orca could not connect to the computer.')
-}
 
 function checkHostCompatibility(status: HostStatusReply | null): HostStatusReply {
   const compat = evaluateCompat({
@@ -211,10 +172,35 @@ export async function connectHarmonyHost(offer: PairingOffer): Promise<void> {
   if (offer.scope === 'runtime') {
     throw new HarmonyConnectionError('invalidLink')
   }
-  // Resolve the host ID and finish saving its token before another attempt can pair the same key.
+  // Reuse the host ID on re-pair and serialize updates to its credentials.
   await runKeyedSerializedOperation(pairingPublicKeys, offer.publicKeyB64, () =>
-    pairDirectHost(offer)
+    offer.relay ? pairRelayHost(offer) : pairDirectHost(offer)
   )
+}
+
+async function pairRelayHost(offer: PairingOffer): Promise<void> {
+  const attempt = startPreProfilePairing({
+    offer,
+    timeoutMs: RELAY_PAIRING_TIMEOUT_MS,
+    dependencies: {
+      validateStatus: checkHostCompatibility,
+      resolveHostIdentity: (publicKeyB64) =>
+        resolvePairingHostIdentity(publicKeyB64, crypto.randomUUID())
+    }
+  })
+  try {
+    const { hostId } = await attempt.result
+    refreshHarmonyHostClient(hostId)
+  } catch (error) {
+    if (error instanceof HarmonyConnectionError) {
+      throw error
+    }
+    throw new HarmonyConnectionError(
+      error instanceof PairingCodeRejectedError ? 'pairingRefused' : 'relayUnreachable'
+    )
+  } finally {
+    attempt.dispose()
+  }
 }
 
 async function pairDirectHost(offer: PairingOffer): Promise<void> {
@@ -288,6 +274,7 @@ export async function restoreHarmonyCatalog(): Promise<void> {
     initializeHarmonySettings(sortHostsByLastConnected(hosts).map(({ id }) => id))
     startDeviceStore()
     await loadHostCatalog()
+    void recoverMobileRelayPairing().catch(() => {})
   } catch (cause) {
     if (isHarmonyLegacyPairingBlocked(cause)) {
       throw cause

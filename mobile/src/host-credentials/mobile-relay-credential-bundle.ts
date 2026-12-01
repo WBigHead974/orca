@@ -1,9 +1,9 @@
-import { Platform } from 'react-native'
 import * as z from 'zod'
 import type { DeviceCredentialInstalled } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { MobileRelayPairingJournal } from '../pairing/mobile-relay-pairing-journal'
 import {
   deletePairingKeychainItem,
+  hasNativePairingKeychain,
   readPairingKeychainItem,
   writePairingKeychainItem
 } from './pairing-keychain'
@@ -98,14 +98,14 @@ export async function writeMobileRelayCredentialBundle(
 }
 
 export async function deleteMobileRelayCredentialBundle(hostId: string): Promise<void> {
-  if (Platform.OS === 'web') {
+  if (!hasNativePairingKeychain) {
     return
   }
   await deletePairingKeychainItem(credentialKey(hostId))
 }
 
 function requireNativeSecretStore(): void {
-  if (Platform.OS === 'web') {
+  if (!hasNativePairingKeychain) {
     throw new Error('Orca Relay credentials require a native secret store')
   }
 }
