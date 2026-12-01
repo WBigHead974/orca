@@ -85,6 +85,12 @@ function harmonyModulePlugin() {
 
 async function bundleHarmonyEntry(manifest, staging) {
   const { plugins, alias, define, ...options } = mobileWebAppBuildOptions(manifest.routes)
+  const appProfile = await readFile(join(harmony, 'AppScope/app.json5'), 'utf8')
+  const appVersion = /^\s*versionName:\s*['"]([\w.+-]+)['"]\s*,?\s*$/m.exec(appProfile)?.[1]
+  const appBuild = /^\s*versionCode:\s*(\d+)\s*,?\s*$/m.exec(appProfile)?.[1]
+  if (!appVersion || !appBuild) {
+    throw new Error('Missing HarmonyOS versionName or versionCode in AppScope/app.json5')
+  }
   const harmonyOptions = {
     ...options,
     entryNames: '[name]',
@@ -102,6 +108,8 @@ async function bundleHarmonyEntry(manifest, staging) {
     },
     define: {
       ...define,
+      ORCA_HARMONY_APP_VERSION: JSON.stringify(appVersion),
+      ORCA_HARMONY_APP_BUILD: JSON.stringify(Number(appBuild)),
       ORCA_HARMONY_BUILD_ID: JSON.stringify(manifest.buildId),
       ORCA_HARMONY_PAGE_ROUTES: JSON.stringify(manifest.routes),
       ORCA_HARMONY_SHELL_ORIGIN: JSON.stringify(shellOrigin),

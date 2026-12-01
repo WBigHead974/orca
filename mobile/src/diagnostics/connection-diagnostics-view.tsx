@@ -84,7 +84,7 @@ export function ConnectionDiagnosticsView({
   copyDiagnostics: () => Promise<void>
   diagnosis: ConnectionDiagnosis | null
   submissionState: DiagnosticsSubmissionState | 'idle'
-  sendDiagnostics: () => Promise<void>
+  sendDiagnostics?: () => Promise<void>
   entries: readonly ConnectionLogEntry[]
   onBack: () => void
 }) {
@@ -105,7 +105,6 @@ export function ConnectionDiagnosticsView({
           { state: stateLabel(t, state), attempts: reconnectAttempts }
         )
       : stateLabel(t, state)
-  const canSend = diagnosis?.reportability === 'orca-relay'
   return (
     <View style={[settingsScreenStyles.container, { paddingTop: insets.top }]}>
       <SettingsNavBar
@@ -203,7 +202,7 @@ export function ConnectionDiagnosticsView({
               icon: copied ? Check : Copy,
               onPress: () => void copyDiagnostics()
             },
-            ...(canSend
+            ...(sendDiagnostics && diagnosis?.reportability === 'orca-relay'
               ? [
                   {
                     id: 'send',

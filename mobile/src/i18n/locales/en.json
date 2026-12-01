@@ -8831,9 +8831,6 @@
   },
   "harmony": {
     "shell": {
-      "terminalKeys": "Terminal keys",
-      "gettingStarted": "Getting started",
-      "networkChecks": "Check that Orca is running on your computer and both devices are on the same network or Tailnet.",
       "screenUnavailable": "This screen is unavailable on HarmonyOS.",
       "noPairedComputers": "No paired computers are available.",
       "loadComputersFailed": "Could not load paired computers."

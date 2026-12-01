@@ -3,11 +3,14 @@ import { isTailscaleEndpoint } from '../../../src/shared/remote-runtime/remote-r
 const HOST_REACHABILITY_TIMEOUT_MS = 4000
 
 // Probe reachability without completing the encrypted runtime handshake.
-export async function testHostReachability(endpoint: string): Promise<boolean> {
+export async function testHostReachability(
+  endpoint: string,
+  createSocket: (url: string) => WebSocket = (url) => new WebSocket(url)
+): Promise<boolean> {
   return new Promise((resolve) => {
     let ws: WebSocket
     try {
-      ws = new WebSocket(endpoint)
+      ws = createSocket(endpoint)
     } catch {
       resolve(false)
       return
@@ -45,6 +48,10 @@ export async function testHostReachability(endpoint: string): Promise<boolean> {
 
     ws.onerror = () => {
       finish(false, true)
+    }
+
+    ws.onclose = () => {
+      finish(false, false)
     }
   })
 }

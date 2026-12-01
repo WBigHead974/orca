@@ -9,7 +9,8 @@ export type TroubleshootSection = {
 
 export function troubleshootCommonIssues(
   t: Translate,
-  endpoints: readonly string[] = []
+  endpoints: readonly string[],
+  includesNotifications = true
 ): TroubleshootSection[] {
   const ports = new Set(
     endpoints.map((endpoint) => {
@@ -34,7 +35,7 @@ export function troubleshootCommonIssues(
   if (ports.size === 0) {
     ports.add('6768')
   }
-  return [
+  const issues: TroubleshootSection[] = [
     {
       id: 'wifi',
       title: t('diagnostics.troubleshootCommonIssues.wifiIssue', 'Not on the same Wi-Fi'),
@@ -150,8 +151,10 @@ export function troubleshootCommonIssues(
           'Disable that VPN or enable split tunneling / "Allow LAN".'
         )
       ]
-    },
-    {
+    }
+  ]
+  if (includesNotifications) {
+    issues.push({
       id: 'notifications',
       title: t(
         'diagnostics.troubleshootCommonIssues.notificationsIssue',
@@ -167,6 +170,7 @@ export function troubleshootCommonIssues(
           'Try cellular or another Wi-Fi network. If alerts arrive after switching, your network may be delaying delivery.'
         )
       ]
-    }
-  ]
+    })
+  }
+  return issues
 }

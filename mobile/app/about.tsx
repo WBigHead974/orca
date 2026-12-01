@@ -1,6 +1,7 @@
-import { Linking, Platform } from 'react-native'
+import { Platform } from 'react-native'
 import { useRouter } from 'expo-router'
 import Constants from 'expo-constants'
+import { openExternalLink } from '../src/platform/external-links/external-link'
 import AboutScreen from '../src/settings/about-screen'
 import { SettingsAppUpdateSection } from '../src/settings/settings-app-update-section'
 
@@ -19,7 +20,7 @@ export default function NativeAboutRoute() {
   return (
     <AboutScreen
       onBack={() => router.back()}
-      openExternal={(url) => Linking.openURL(url)}
+      openExternal={openExternalLink}
       versionLabel={getVersionLabel()}
     >
       <SettingsAppUpdateSection />

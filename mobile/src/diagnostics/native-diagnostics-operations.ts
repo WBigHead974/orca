@@ -41,20 +41,29 @@ function readRelayCredentialForReport(hostId: string): Promise<MobileRelayCreden
   return result
 }
 
+export type ConnectionDiagnosticsDevice = {
+  appVersion: string
+  platform: string
+  canSubmit: boolean
+}
+
 export function createNativeDiagnosticsOperations(
   host: HostProfile | null,
   context: Pick<
     RpcClientContextValue,
     'getState' | 'getReconnectAttempt' | 'getLastConnectedAt' | 'getActivePath' | 'getPendingPath'
   >,
-  liveDesktopAppVersion?: string | null
+  liveDesktopAppVersion?: string | null,
+  {
+    appVersion = Constants.expoConfig?.version ?? 'unknown',
+    platform = `${Platform.OS} ${Platform.Version ?? ''}`.trim(),
+    canSubmit = true
+  }: Partial<ConnectionDiagnosticsDevice> = {}
 ): DiagnosticsDeviceOperations {
   const versionConnectedAt =
     host && context.getState(host.id) === 'connected' ? context.getLastConnectedAt(host.id) : null
   return {
     async report() {
-      const appVersion = Constants.expoConfig?.version ?? 'unknown'
-      const platform = `${Platform.OS} ${Platform.Version ?? ''}`.trim()
       const appEntries = await readHydratedConnectionLog(connectionLogStore, NATIVE_APP_LOG_ID)
       if (!host) {
         return {
@@ -96,6 +105,6 @@ export function createNativeDiagnosticsOperations(
         })
       }
     },
-    submit: submitConnectionDiagnostics
+    submit: canSubmit ? submitConnectionDiagnostics : undefined
   }
 }

@@ -198,6 +198,10 @@ body {
   background: var(--background);
 }
 
+#host-view[data-covered] {
+  visibility: hidden;
+}
+
 .shell-screen > .surface {
   width: min(100%, 27rem);
   margin-inline: auto;

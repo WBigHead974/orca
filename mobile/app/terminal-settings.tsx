@@ -134,7 +134,12 @@ export default function TerminalSettingsScreen() {
   const hostIds = useMemo(() => hosts.map((h) => h.id), [hosts])
   const { clients: hostClients } = useFocusedSettingsHostClients(hostIds)
   const hostClientsById = useMemo(
-    () => new Map(hostClients.map((entry) => [entry.hostId, entry.client])),
+    () =>
+      new Map(
+        hostClients
+          .filter((entry) => entry.state === 'connected')
+          .map((entry) => [entry.hostId, entry.client])
+      ),
     [hostClients]
   )
 

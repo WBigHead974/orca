@@ -25,12 +25,6 @@ import {
   routeViewOf,
   type MobileWebPageRoute
 } from '../src/mobile-web-shell/routing/page-route-policy'
-import {
-  isPageStorageKeyForRoute,
-  pageStorageEntriesForInit,
-  pageStorageKeysForRoute,
-  PAGE_STORAGE_MAX_VALUE_CHARS
-} from '../src/mobile-web-shell/page-storage/page-storage-keys'
 import { getMobileUiLocale, subscribeMobileUiLanguage } from '../src/i18n/mobile-i18n'
 import { getMobileColorScheme, subscribeMobileColorScheme } from '../src/theme/mobile-theme'
 import type { HarmonyHost } from './runtime'
@@ -43,13 +37,18 @@ import {
   harmonySafeAreaSource,
   publishHarmonyInsetsTo
 } from './adapters/harmony-safe-area-provider'
+import {
+  readWorkspaceAreaPreference,
+  subscribeWorkspacePageSettings,
+  workspacePageStorage,
+  writeWorkspacePagePreference
+} from './workspace-page-storage'
 
 declare const ORCA_HARMONY_BUILD_ID: string
 declare const ORCA_HARMONY_PAGE_ORIGIN: string
 declare const ORCA_HARMONY_PAGE_ROUTES: readonly MobileWebPageRoute[]
 
 const PAGE_STARTUP_TIMEOUT = 15_000
-const STORAGE_PREFIX = 'orca:harmony:page:'
 const STORAGE_READ = 'native.storage.read'
 const supported = new Set([
   'navigate',
@@ -114,14 +113,6 @@ export function mountWorkspacePage(args: {
   const { host } = connection
   const view = routeViewOf(pageRoutes, route.pathname)
   let heldRoute = route
-  const storageKey = (key: string) => `${STORAGE_PREFIX}${encodeURIComponent(host.id)}:${key}`
-  function readPreference(key: string): string | null {
-    try {
-      return localStorage.getItem(storageKey(key))
-    } catch {
-      return null
-    }
-  }
   const frame = document.createElement('iframe')
   frame.title = host.name
   frame.sandbox.add('allow-scripts', 'allow-same-origin')
@@ -156,24 +147,8 @@ export function mountWorkspacePage(args: {
       frame.contentWindow?.postMessage(json, ORCA_HARMONY_PAGE_ORIGIN)
       return Promise.resolve()
     },
-    readStorage: () => {
-      const held: Record<string, string> = {}
-      for (const key of pageStorageKeysForRoute(host.id, heldRoute.pathname)) {
-        const value = readPreference(key)
-        if (value !== null) {
-          held[key] = value
-        }
-      }
-      const { entries, oversize } = pageStorageEntriesForInit(held)
-      return { storage: entries, storageOversize: oversize }
-    },
-    onStorageWrite: (key, value) => {
-      if (value === null) {
-        localStorage.removeItem(storageKey(key))
-      } else {
-        localStorage.setItem(storageKey(key), value)
-      }
-    },
+    readStorage: () => workspacePageStorage(host.id, heldRoute.pathname),
+    onStorageWrite: (key, value) => writeWorkspacePagePreference(host.id, key, value),
     serveNativeVerb: async (verb, params) => {
       if (verb === BRIDGE_STORE_VERB) {
         return serveDeviceStoreVerb(processDeviceStore(), host.id, params)
@@ -196,13 +171,7 @@ export function mountWorkspacePage(args: {
         throw new Error('Unavailable on HarmonyOS')
       }
       const { key } = storageReadParamsSchema.parse(params)
-      if (!isPageStorageKeyForRoute(key, host.id, heldRoute.pathname, true)) {
-        throw new Error('Preference is outside this host')
-      }
-      const value = readPreference(key)
-      return {
-        value: value !== null && value.length <= PAGE_STORAGE_MAX_VALUE_CHARS ? value : null
-      }
+      return readWorkspaceAreaPreference(host.id, heldRoute.pathname, key)
     },
     onPageReady: () => {},
     onPagePainted: () => {
@@ -234,6 +203,7 @@ export function mountWorkspacePage(args: {
     bridge.publishColorScheme(getMobileColorScheme())
   )
   const stopLocale = subscribeMobileUiLanguage(() => bridge.publishUiLocale(getMobileUiLocale()))
+  const stopStorage = subscribeWorkspacePageSettings(bridge.publishStorage)
   const receive = (event: MessageEvent<unknown>) => {
     if (
       event.origin === ORCA_HARMONY_PAGE_ORIGIN &&
@@ -266,6 +236,7 @@ export function mountWorkspacePage(args: {
       stopInsets()
       stopTheme()
       stopLocale()
+      stopStorage()
       window.removeEventListener('message', receive)
       document.removeEventListener('visibilitychange', sendVisibility)
       bridge.dispose()

@@ -3,6 +3,7 @@ import {
   resolvePairingHostIdentity,
   savePairedHost
 } from '../src/host-catalog/host-store'
+import { sortHostsByLastConnected } from '../src/host-catalog/host-catalog-selection'
 import type { HostProfile } from '../src/host-catalog/host-profile'
 import { readStoredHostProfilesForMutation } from '../src/host-catalog/host-metadata-store'
 import { translate } from '../src/i18n/mobile-i18n'
@@ -22,6 +23,7 @@ import type { RpcClient } from '../src/transport/rpc/rpc-client-contract'
 import { requestHarmonyNative } from './native-request'
 import { createHarmonySocket } from './native-websocket'
 import { validateHarmonyCredential } from './pairing-credential'
+import { initializeHarmonySettings } from './shell-storage'
 import {
   clearBlockedLegacyPairing,
   isHarmonyLegacyPairingBlocked,
@@ -282,7 +284,8 @@ export async function clearBlockedHarmonyLegacyPairing(): Promise<void> {
 export async function restoreHarmonyCatalog(): Promise<void> {
   try {
     await migrateLegacyPairing(legacyPairingStore)
-    await readStoredHostProfilesForMutation()
+    const hosts = await readStoredHostProfilesForMutation()
+    initializeHarmonySettings(sortHostsByLastConnected(hosts).map(({ id }) => id))
     startDeviceStore()
     await loadHostCatalog()
   } catch (cause) {

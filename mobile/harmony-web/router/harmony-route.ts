@@ -7,17 +7,13 @@ const shellScreens = new Set([
   '/appearance-settings',
   '/browser-settings',
   '/connection-log',
-  '/mobile-onboarding',
   '/native-chat-settings',
-  '/notification-opt-in',
-  '/notifications',
   '/settings',
   '/terminal-font-settings',
   '/terminal-keys',
   '/terminal-settings',
   '/troubleshoot',
-  '/troubleshoot-issue',
-  '/voice-settings'
+  '/troubleshoot-issue'
 ])
 
 export function isHarmonyPairingScreen(pathname: string): boolean {

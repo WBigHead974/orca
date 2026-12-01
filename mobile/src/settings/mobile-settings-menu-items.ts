@@ -13,42 +13,54 @@ import {
 import type { MobileSettingsMenuItem } from './mobile-settings-menu'
 import type { Translate } from '../i18n/mobile-i18n'
 
+export type MobileSettingsCapabilities = {
+  notifications: boolean
+  voice: boolean
+}
+
 /** Settings' rows in three groups: how the app looks and sounds, its surfaces, then help. */
 export function mobileSettingsMenuGroups({
   push,
   openExternal,
   appearanceValue,
   aboutValue,
+  capabilities = { notifications: true, voice: true },
   t
 }: {
   push: (route: string) => void
   openExternal: (url: string) => void
   appearanceValue?: string
   aboutValue?: string
+  capabilities?: MobileSettingsCapabilities
   t: Translate
 }): [MobileSettingsMenuItem[], MobileSettingsMenuItem[], MobileSettingsMenuItem[]] {
+  const looks: MobileSettingsMenuItem[] = [
+    {
+      id: 'appearance',
+      label: t('settings.menuItems.appearance', 'Appearance'),
+      icon: SunMoon,
+      value: appearanceValue,
+      onPress: () => push('/appearance-settings')
+    }
+  ]
+  if (capabilities.notifications) {
+    looks.push({
+      id: 'notifications',
+      label: t('settings.menuItems.notifications', 'Notifications'),
+      icon: Bell,
+      onPress: () => push('/notifications')
+    })
+  }
+  if (capabilities.voice) {
+    looks.push({
+      id: 'voice',
+      label: t('settings.menuItems.voice', 'Voice'),
+      icon: Mic,
+      onPress: () => push('/voice-settings')
+    })
+  }
   return [
-    [
-      {
-        id: 'appearance',
-        label: t('settings.menuItems.appearance', 'Appearance'),
-        icon: SunMoon,
-        value: appearanceValue,
-        onPress: () => push('/appearance-settings')
-      },
-      {
-        id: 'notifications',
-        label: t('settings.menuItems.notifications', 'Notifications'),
-        icon: Bell,
-        onPress: () => push('/notifications')
-      },
-      {
-        id: 'voice',
-        label: t('settings.menuItems.voice', 'Voice'),
-        icon: Mic,
-        onPress: () => push('/voice-settings')
-      }
-    ],
+    looks,
     [
       {
         id: 'terminal',

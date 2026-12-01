@@ -1,6 +1,8 @@
 import { settleSessionPreferenceRead } from './session-preference-read'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
+import { useShellStorage } from '../platform/shell-storage/shell-storage'
+import { recomputeOn } from '../hooks/recompute-on'
 import {
   loadDefaultSessionView,
   readSessionViewOverridesPreference,
@@ -89,6 +91,7 @@ export function useMobileSessionViewMode(args: {
     return next
   }, [])
   const [defaultView, setDefaultView] = useState<MobileSessionView>('terminal')
+  const shellStorage = useShellStorage()
   // Read default via ref so stable toggle callbacks cannot capture stale preferences.
   const defaultViewRef = useRef(defaultView)
   defaultViewRef.current = defaultView
@@ -115,20 +118,24 @@ export function useMobileSessionViewMode(args: {
   }, [ensureViewOverridesRuntime, hostId, worktreeId, scope])
 
   useFocusEffect(
-    useCallback(() => {
-      let active = true
-      void settleSessionPreferenceRead(loadDefaultSessionView()).then((view) => {
-        if (active) {
-          if (view) {
-            setDefaultView(view)
+    useMemo(
+      () =>
+        recomputeOn([shellStorage], () => () => {
+          let active = true
+          void settleSessionPreferenceRead(loadDefaultSessionView()).then((view) => {
+            if (active) {
+              if (view) {
+                setDefaultView(view)
+              }
+              setDefaultViewReady(true)
+            }
+          })
+          return () => {
+            active = false
           }
-          setDefaultViewReady(true)
-        }
-      })
-      return () => {
-        active = false
-      }
-    }, [])
+        }),
+      [shellStorage]
+    )
   )
 
   const isTabChatView = useCallback(

@@ -25,6 +25,7 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
   let noticeLabel: (() => string) | undefined
   let closePage: (() => void) | undefined
   let sendPageBack: (() => boolean) | undefined
+  let reportCoveredFault: (() => void) | undefined
   let paintedEntryId: number | null = null
   const paintListeners = new Set<() => void>()
 
@@ -72,15 +73,20 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
     translateWorkspaceChrome()
     const stopTranslating = subscribeMobileUiLanguage(translateWorkspaceChrome)
     const fail = (message: string) => {
-      if (!cancelled && isCurrent()) {
-        router.back()
-        onFault(message)
+      if (cancelled) {
+        return
       }
+      if (!isCurrent()) {
+        reportCoveredFault = () => fail(message)
+        return
+      }
+      router.back()
+      onFault(message)
     }
 
     void openHarmonyWorkspaceHost(entry.hostId)
       .then((connection) => {
-        if (cancelled || !isCurrent()) {
+        if (cancelled) {
           connection.dispose()
           return
         }
@@ -156,6 +162,7 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
       cancelled = true
       stopTranslating()
       sendPageBack = undefined
+      reportCoveredFault = undefined
       closePage?.()
       closePage = undefined
       dismissNotice()
@@ -167,8 +174,17 @@ export function createHarmonyWorkspaceLayer(router: HarmonyRouter) {
   noticeClose.addEventListener('click', dismissNotice)
   return {
     open,
-    dismissNotice,
-    back: () => sendPageBack?.() ?? false,
+    setCovered(covered: boolean) {
+      layer.inert = covered
+      layer.toggleAttribute('data-covered', covered)
+      if (!covered && reportCoveredFault) {
+        const report = reportCoveredFault
+        reportCoveredFault = undefined
+        queueMicrotask(report)
+      }
+    },
+    dismissNotice: () => !layer.inert && dismissNotice(),
+    back: () => !layer.inert && (sendPageBack?.() ?? false),
     overlayContainer: layer,
     getPaintedEntryId: () => paintedEntryId,
     subscribePaintedEntry(listener: () => void) {

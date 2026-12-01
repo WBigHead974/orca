@@ -8814,9 +8814,6 @@
   },
   "harmony": {
     "shell": {
-      "terminalKeys": "终端按键",
-      "gettingStarted": "快速入门",
-      "networkChecks": "请确认电脑上的 Orca 正在运行，并且两台设备已连接至同一网络或 Tailnet。",
       "screenUnavailable": "鸿蒙版暂未提供此页面。",
       "noPairedComputers": "没有可用的已配对电脑。",
       "loadComputersFailed": "无法加载已配对的电脑。"

@@ -1,17 +1,28 @@
 import { useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
-import NativeConnectionLogRoute from '../app/connection-log'
+import BrowserSettingsScreen from '../app/browser-settings'
 import EditHostScreen from '../app/h/[hostId]/edit'
+import NativeChatSettingsScreen from '../app/native-chat-settings'
+import TerminalFontSettingsScreen from '../app/terminal-font-settings'
+import TerminalKeysScreen from '../app/terminal-keys'
+import TerminalSettingsScreen from '../app/terminal-settings'
 import { MobileHomeScreen } from '../src/home/MobileHomeScreen'
 import { startMobileUiLanguage } from '../src/i18n/ui-language-preference'
-import { subscribeMobileUiLanguage, translate } from '../src/i18n/mobile-i18n'
+import { translate } from '../src/i18n/mobile-i18n'
 import { SideSafeArea } from '../src/layout/side-safe-area'
+import { reloadNativeChatTextSettings } from '../src/session/native-chat/preferences/native-chat-text-settings'
 import AppearanceSettingsScreen from '../src/settings/appearance-settings-screen'
 import { startMobileAppearance } from '../src/theme/mobile-appearance'
 import { Alert } from './adapters/harmony-alert-host'
 import { installHarmonyBackHandler } from './adapters/harmony-back-handler'
 import { HarmonyRpcClientProvider } from './adapters/harmony-rpc-client-provider'
 import { node } from './picker-elements'
+import {
+  HarmonyAboutScreen,
+  HarmonyConnectionLogScreen,
+  HarmonyTroubleshootIssueScreen,
+  HarmonyTroubleshootScreen
+} from './router/harmony-diagnostics-screens'
 import { HarmonyPairingScreen, isHarmonyPairingScreen } from './router/harmony-pairing-screen'
 import {
   createHarmonyRouter,
@@ -19,7 +30,7 @@ import {
   HarmonyRouterProvider,
   type HarmonyRouteEntry
 } from './router/harmony-router'
-import { renderHarmonyShellScreen } from './router/harmony-shell-screens'
+import { HarmonySettingsMenu } from './router/harmony-settings-menu'
 import { HarmonyWorkspaceHostPicker } from './router/harmony-workspace-host-picker'
 import {
   createHarmonyWorkspaceLayer,
@@ -37,12 +48,25 @@ import { workspaceRoute } from './workspace-page'
 
 const router = createHarmonyRouter({ resolveWorkspaceRoute: workspaceRoute })
 const workspace = createHarmonyWorkspaceLayer(router)
-const shellScreen = node('shell-screen')
 const startup = node('startup')
 const startupStatus = node('startup-status')
 const retry = node('startup-retry', HTMLButtonElement)
 const clearLegacy = node('startup-clear-legacy', HTMLButtonElement)
-let closeScreen: (() => void) | undefined
+let openWorkspace: { id: number; close: () => void } | undefined
+
+const settingsScreens = new Map([
+  ['/settings', HarmonySettingsMenu],
+  ['/appearance-settings', AppearanceSettingsScreen],
+  ['/terminal-settings', TerminalSettingsScreen],
+  ['/terminal-font-settings', TerminalFontSettingsScreen],
+  ['/terminal-keys', TerminalKeysScreen],
+  ['/native-chat-settings', NativeChatSettingsScreen],
+  ['/browser-settings', BrowserSettingsScreen],
+  ['/connection-log', HarmonyConnectionLogScreen],
+  ['/troubleshoot', HarmonyTroubleshootScreen],
+  ['/troubleshoot-issue', HarmonyTroubleshootIssueScreen],
+  ['/about', HarmonyAboutScreen]
+])
 
 function shellRouteScreen(entry: HarmonyRouteEntry) {
   if (entry.kind === 'overlay') {
@@ -58,11 +82,9 @@ function shellRouteScreen(entry: HarmonyRouteEntry) {
   if (isHarmonyPairingScreen(pathname)) {
     return <HarmonyPairingScreen pathname={pathname} />
   }
-  if (pathname === '/appearance-settings') {
-    return <AppearanceSettingsScreen />
-  }
-  if (pathname === '/connection-log') {
-    return <NativeConnectionLogRoute />
+  const SettingsScreen = settingsScreens.get(pathname)
+  if (SettingsScreen) {
+    return <SettingsScreen />
   }
   return pathname.startsWith('/h/') ? <EditHostScreen /> : null
 }
@@ -100,16 +122,21 @@ function showShellFault(message: string): void {
 }
 
 function renderRoute(): void {
-  closeScreen?.()
-  closeScreen = undefined
-  const entry = router.getSnapshot().current
-  shellScreen.hidden = true
-  if (entry.kind === 'workspace') {
-    closeScreen = workspace.open(entry, showShellFault)
-  } else if (entry.kind === 'screen' && shellRouteScreen(entry) === null) {
-    shellScreen.hidden = false
-    closeScreen = renderHarmonyShellScreen(shellScreen, entry.pathname, router)
+  const { current, stack } = router.getSnapshot()
+  // Keep the same page while settings cover it so its live state and bridge stay available.
+  let index = stack.length - 1
+  while (index > 0 && settingsScreens.has(stack[index].pathname)) {
+    index--
   }
+  const entry = stack[index]
+  if (entry.id !== openWorkspace?.id) {
+    openWorkspace?.close()
+    openWorkspace = undefined
+    if (entry.kind === 'workspace') {
+      openWorkspace = { id: entry.id, close: workspace.open(entry, showShellFault) }
+    }
+  }
+  workspace.setCovered(entry.id !== current.id)
 }
 
 const root = createRoot(node('root'))
@@ -122,6 +149,7 @@ async function boot(): Promise<void> {
   startupStatus.textContent = translate('harmony.startup.loading', 'Loading…')
   try {
     await restoreHarmonyCatalog()
+    await reloadNativeChatTextSettings()
   } catch (cause) {
     startupStatus.textContent = harmonyConnectionErrorMessage(cause)
     retry.textContent = translate('common.retry', 'Retry')
@@ -168,11 +196,5 @@ installHarmonyBackHandler({
   fallbacks: [workspace.dismissNotice, workspace.back, router.back]
 })
 router.subscribe(renderRoute)
-subscribeMobileUiLanguage(() => {
-  const current = router.getSnapshot().current
-  if (current.kind === 'screen' && shellRouteScreen(current) === null) {
-    renderRoute()
-  }
-})
 syncHarmonyWindow()
 void boot()

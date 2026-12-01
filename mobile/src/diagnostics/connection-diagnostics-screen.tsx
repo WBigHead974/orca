@@ -77,7 +77,7 @@ export function ConnectionDiagnosticsScreen({
   }, [device, hostId, t, writeClipboard])
 
   const sendDiagnostics = useCallback(async () => {
-    if (!device || !hostId || !submissionKey || submissionState === 'sending') {
+    if (!device?.submit || !hostId || !submissionKey || submissionState === 'sending') {
       return
     }
     const startedKey = submissionKey
@@ -108,7 +108,7 @@ export function ConnectionDiagnosticsScreen({
       copied={copied}
       copyDiagnostics={copyDiagnostics}
       submissionState={submissionState}
-      sendDiagnostics={sendDiagnostics}
+      sendDiagnostics={device?.submit ? sendDiagnostics : undefined}
       onBack={onBack}
       hosts={hosts}
       selectedHostId={hostId}

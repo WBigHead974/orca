@@ -11,7 +11,10 @@ import {
 } from '../src/transport/connection/client-context-connection-metrics'
 import { useHostStatusGates } from '../src/transport/connection/host-status-gates'
 import { ConnectionDiagnosticsScreen } from '../src/diagnostics/connection-diagnostics-screen'
-import { createNativeDiagnosticsOperations } from '../src/diagnostics/native-diagnostics-operations'
+import {
+  createNativeDiagnosticsOperations,
+  type ConnectionDiagnosticsDevice
+} from '../src/diagnostics/native-diagnostics-operations'
 import {
   readHydratedConnectionLog,
   resolveDiagnosticsHostId,
@@ -29,12 +32,16 @@ const subscribeAppLog = (listener: () => void) =>
 const getAppLog = () => connectionLogStore.get(NATIVE_APP_LOG_ID)
 
 // Acquire client here so opening logs during host failure starts dialing and live logging.
-export default function NativeConnectionLogRoute() {
+export default function NativeConnectionLogRoute({
+  diagnosticsDevice
+}: {
+  diagnosticsDevice?: ConnectionDiagnosticsDevice
+}) {
   const clientContext = useRpcClientContext()
   const { writeText } = useClipboardWriter()
   const router = useRouter()
-  const params = useLocalSearchParams<{ hostId?: string }>()
-  const routeKey = useMemo(() => recomputeOn([params.hostId], () => ({})), [params.hostId])
+  const { hostId: requestedHostId } = useLocalSearchParams<{ hostId?: string }>()
+  const routeKey = useMemo(() => recomputeOn([requestedHostId], () => ({})), [requestedHostId])
   const [hosts, setHosts] = useState<HostProfile[]>([])
   const [manualSelection, setManualSelection] = useState<DiagnosticsHostSelection | null>(null)
 
@@ -50,7 +57,7 @@ export default function NativeConnectionLogRoute() {
     }
   }, [])
 
-  const selectedId = resolveDiagnosticsHostId(hosts, params.hostId, manualSelection, routeKey)
+  const selectedId = resolveDiagnosticsHostId(hosts, requestedHostId, manualSelection, routeKey)
   const selected = hosts.find((host) => host.id === selectedId) ?? null
   const { client, state } = useHostClient(selected?.id)
   const { desktopAppVersion, statusPending } = useHostStatusGates({
@@ -88,9 +95,10 @@ export default function NativeConnectionLogRoute() {
       createNativeDiagnosticsOperations(
         selected,
         clientContext,
-        statusPending ? null : desktopAppVersion
+        statusPending ? null : desktopAppVersion,
+        diagnosticsDevice
       ),
-    [selected, clientContext, desktopAppVersion, statusPending]
+    [selected, clientContext, desktopAppVersion, statusPending, diagnosticsDevice]
   )
 
   return (
@@ -105,9 +113,7 @@ export default function NativeConnectionLogRoute() {
       writeClipboard={writeText}
       onBack={() => router.back()}
       hosts={hosts}
-      onSelectHost={(hostId) =>
-        setManualSelection({ hostId, requestedHostId: params.hostId, routeKey })
-      }
+      onSelectHost={(hostId) => setManualSelection({ hostId, requestedHostId, routeKey })}
     />
   )
 }

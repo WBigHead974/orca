@@ -43,6 +43,7 @@ export function TroubleshootView({
   onBack,
   onConnectionLog,
   onIssue,
+  includesNotifications,
   developerRow
 }: {
   rootRef?: (node: HostInstance | null) => void
@@ -54,6 +55,7 @@ export function TroubleshootView({
   onConnectionLog: () => void
   /** Opens a common issue's own page of steps. */
   onIssue: (id: string) => void
+  includesNotifications?: boolean
   /** Developer and shell rows the route fills in. */
   developerRow?: ReactNode
 }) {
@@ -129,7 +131,7 @@ export function TroubleshootView({
         {developerRow}
 
         <SettingsSection title={t('diagnostics.troubleshootView.commonIssues', 'Common issues')}>
-          {troubleshootCommonIssues(t, hostEndpoints).map((issue) => (
+          {troubleshootCommonIssues(t, hostEndpoints, includesNotifications).map((issue) => (
             <ListRow
               key={issue.id}
               title={issue.title}
