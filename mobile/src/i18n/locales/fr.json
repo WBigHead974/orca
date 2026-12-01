@@ -2557,7 +2557,7 @@
       "updatedAgo": "Mis à jour il y a {{time}}",
       "updatedJustNow": "Mis à jour à l'instant",
       "pairComputer": "Appairez un ordinateur pour voir l'utilisation des comptes d'agent.",
-      "addAccountsOnComputer": "Ajoutez des comptes dans Paramètres → Comptes sur l'ordinateur.",
+      "providerAccountsOnComputer": "Cet onglet affiche l’utilisation de Claude Code et de Codex. Gérez ces comptes dans Orca sur l’ordinateur sélectionné, sous Paramètres → Comptes de fournisseurs d'IA.",
       "openComputerAccountsHint": "Ouvre les comptes de cet ordinateur"
     },
     "activeAgents": {

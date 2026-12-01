@@ -2551,7 +2551,7 @@
       "updatedAgo": "Atualizado há {{time}}",
       "updatedJustNow": "Atualizado agora mesmo",
       "pairComputer": "Pareie um desktop para ver o uso das contas de agentes.",
-      "addAccountsOnComputer": "Adicione contas em Configurações → Contas no desktop.",
+      "providerAccountsOnComputer": "Esta aba mostra o uso do Claude Code e do Codex. Gerencie essas contas no Orca, no computador selecionado, em Configurações → Contas de Provedores de IA.",
       "openComputerAccountsHint": "Abre as contas deste desktop"
     },
     "activeAgents": {

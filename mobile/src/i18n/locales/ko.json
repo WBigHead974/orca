@@ -2512,7 +2512,7 @@
       "updatedAgo": "{{time}} 전 업데이트됨",
       "updatedJustNow": "방금 업데이트됨",
       "pairComputer": "에이전트 계정 사용량을 보려면 데스크톱을 페어링하세요.",
-      "addAccountsOnComputer": "데스크톱의 설정 → 계정에서 계정을 추가하세요.",
+      "providerAccountsOnComputer": "이 탭에는 Claude Code와 Codex의 사용량이 표시됩니다. 선택한 컴퓨터의 Orca에서 설정 → AI 공급자 계정으로 이동해 해당 계정을 관리할 수 있습니다.",
       "openComputerAccountsHint": "이 데스크톱의 계정을 엽니다"
     },
     "activeAgents": {

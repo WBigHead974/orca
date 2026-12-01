@@ -2488,7 +2488,7 @@
       "updatedAgo": "{{time}} önce güncellendi",
       "updatedJustNow": "Az önce güncellendi",
       "pairComputer": "Ajan hesabı kullanımını görmek için bir masaüstü bilgisayarla eşleştirin.",
-      "addAccountsOnComputer": "Masaüstünde Ayarlar → Hesaplar bölümünden hesap ekleyin.",
+      "providerAccountsOnComputer": "Bu sekmede Claude Code ve Codex kullanımı gösterilir. Bu hesapları seçili bilgisayardaki Orca’da Ayarlar → AI Sağlayıcı Hesapları bölümünden yönetebilirsiniz.",
       "openComputerAccountsHint": "Bu masaüstünün hesaplarını açar"
     },
     "bottomBar": {

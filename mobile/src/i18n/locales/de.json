@@ -2494,7 +2494,7 @@
       "updatedAgo": "Vor {{time}} aktualisiert",
       "updatedJustNow": "Gerade eben aktualisiert",
       "pairComputer": "Einen Desktop koppeln, um die Nutzung der Agentenkonten zu sehen.",
-      "addAccountsOnComputer": "Konten auf dem Desktop unter Einstellungen → Konten hinzufügen.",
+      "providerAccountsOnComputer": "Hier siehst du die Nutzung von Claude Code und Codex. Verwalte diese Konten in Orca auf dem ausgewählten Computer unter Einstellungen → Konten bei KI-Anbietern.",
       "openComputerAccountsHint": "Öffnet die Konten dieses Desktops"
     },
     "activeAgents": {
