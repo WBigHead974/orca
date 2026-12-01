@@ -2,8 +2,8 @@
   app: {
     bundleName: 'dev.orca.app',
     vendor: 'Orca',
-    versionCode: 2,
-    versionName: '0.1.1',
+    versionCode: 3,
+    versionName: '0.1.2',
     icon: '$media:orca',
     label: '$string:app_name'
   }

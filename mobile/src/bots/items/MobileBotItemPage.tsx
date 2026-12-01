@@ -155,7 +155,9 @@ export function MobileBotItemPage({
     loaded: view.item !== null,
     host: view.item ? { item: view.item, events: view.events } : null,
     onOpenWithCard: jump.top,
-    send: quick
+    send: quick,
+    commentScope: `bot-item-comment:${uid}`,
+    hasDraft: !boxEmpty
   })
   const commentField = useRef<TextInputInstance>(null)
   const links = useMobileBotItemLinks({ bot, links: view.item?.links, onOpenWorker, onOpenFile })
@@ -188,7 +190,7 @@ export function MobileBotItemPage({
     )
   }
   const chatTitle = botItemChatName(item, t)
-  const ChatIcon = item.chat.kind === 'home' ? House : MessageSquare
+  const ChatIcon = item.chat.kind === 'home' || item.chat.gone === true ? House : MessageSquare
   const closed = item.status === 'done' || item.status === 'canceled'
   return links.around(
     // Paths in the item's text open as the item's file links do, as chat's do in chat.

@@ -1,11 +1,18 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Platform, RefreshControl, ScrollView, type ScrollViewProps } from 'react-native'
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
+import {
+  Animated,
+  Platform,
+  RefreshControl,
+  type ScrollViewInstance,
+  type ScrollViewProps
+} from 'react-native'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { PullRefreshIndicator, type PullRefreshIndicatorInstance } from './PullRefreshIndicator'
 import { listenForPullToRefresh } from './pull-to-refresh-gesture'
 
 type Props = Omit<ScrollViewProps, 'refreshControl' | 'onRefresh'> & {
   onRefresh: () => Promise<void>
+  ref?: React.Ref<ScrollViewInstance>
 }
 
 export function MobileRefreshScrollView({ onRefresh, ...props }: Props): React.JSX.Element {
@@ -30,7 +37,7 @@ export function MobileRefreshScrollView({ onRefresh, ...props }: Props): React.J
     return <WebRefreshScrollView {...props} onRefresh={refresh} refreshing={refreshing} />
   }
   return (
-    <ScrollView
+    <Animated.ScrollView
       {...props}
       refreshControl={
         <RefreshControl
@@ -47,10 +54,12 @@ export function MobileRefreshScrollView({ onRefresh, ...props }: Props): React.J
 function WebRefreshScrollView({
   onRefresh,
   refreshing,
+  ref,
   ...props
 }: Props & { refreshing: boolean }): React.JSX.Element {
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null)
+  const scroll = useRef<ScrollViewInstance>(null)
   const indicator = useRef<PullRefreshIndicatorInstance>(null)
+  useImperativeHandle(ref, () => scroll.current!, [])
   const refresh = useEffectEvent(() => {
     void onRefresh().catch(() => undefined)
   })
@@ -67,7 +76,7 @@ function WebRefreshScrollView({
 
   return (
     <PullRefreshIndicator ref={indicator} refreshing={refreshing}>
-      <ScrollView {...props} ref={scroll} />
+      <Animated.ScrollView {...props} ref={scroll} />
     </PullRefreshIndicator>
   )
 }
