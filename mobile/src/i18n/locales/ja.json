@@ -2489,7 +2489,7 @@
       "updatedAgo": "{{time}}前に更新",
       "updatedJustNow": "たった今更新",
       "pairComputer": "Agent アカウントの使用状況を表示するには、デスクトップとペアリングしてください。",
-      "addAccountsOnComputer": "デスクトップの「設定」→「アカウント」からアカウントを追加してください。",
+      "providerAccountsOnComputer": "このタブには Claude Code と Codex の使用状況が表示されます。アカウントは、選択したコンピューターの Orca で「設定 → AI プロバイダーアカウント」から管理できます。",
       "openComputerAccountsHint": "このデスクトップのアカウントを開きます"
     },
     "activeAgents": {

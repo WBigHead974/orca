@@ -2489,7 +2489,7 @@
       "updatedAgo": "{{time}}前更新",
       "updatedJustNow": "剛剛更新",
       "pairComputer": "請先配對電腦，才能查看代理程式帳戶用量。",
-      "addAccountsOnComputer": "請至桌面版的「設定」→「帳戶」新增帳戶。",
+      "providerAccountsOnComputer": "此頁顯示 Claude Code 和 Codex 的用量。可在所選電腦上的 Orca 中，前往「設定 → AI 供應商帳戶」管理這些帳戶。",
       "openComputerAccountsHint": "開啟這台電腦的帳戶"
     },
     "activeAgents": {
