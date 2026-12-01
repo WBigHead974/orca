@@ -27,6 +27,15 @@ Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the 
 
 HarmonyOS supports multiple hosts over LAN, Tailscale, or Orca Relay. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Push notifications, voice dictation, and native attachment picking are outside the initial scope.
 
+## Upstream release history
+
+| iOS TestFlight build | Release workflow                                                         | Upstream source                                                                                  |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| 0.0.73 (2)           | [46648846260](https://github.com/stablyai/orca/actions/runs/46648846260) | [`3e030a6995`](https://github.com/stablyai/orca/commit/3e030a6995190d6cd5ac5dd28f9485a5dd0739a7) |
+| 0.0.73 (1)           | [46615567007](https://github.com/stablyai/orca/actions/runs/46615567007) | [`cb4c07a715`](https://github.com/stablyai/orca/commit/cb4c07a7158f0c3e7173543d846de6596ec72a73) |
+
+The table records source integrations. The HarmonyOS package has its own version and build number. Native multi-photo terminal attachments from build 2 still need a HarmonyOS picker.
+
 ## Verify on a device
 
 Run `pnpm build:harmony-web` and `timeout 900 pnpm check:changed` from the repository root. To run only the HarmonyOS regression tests while iterating, use the mobile test command.

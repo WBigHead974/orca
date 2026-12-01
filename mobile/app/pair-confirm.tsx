@@ -31,7 +31,7 @@ import {
   PairingProgress,
   waitForBeat
 } from '../src/pairing/pairing-visuals'
-import { triggerSuccess } from '../src/platform/haptics/haptics'
+import { triggerError, triggerSuccess } from '../src/platform/haptics/haptics'
 import { getPairingFailureMessage } from '../src/pairing/pairing-failure-message'
 
 type Status = 'awaiting-confirm' | 'connecting' | 'error'
@@ -166,6 +166,7 @@ function PairConfirmContent({
         return
       }
       console.warn('[pair-confirm] connect failed', err)
+      triggerError()
       setStatus('error')
       setErrorMessage(
         getPairingFailureMessage({
