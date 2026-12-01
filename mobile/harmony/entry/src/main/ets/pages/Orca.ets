@@ -45,8 +45,8 @@ struct Orca {
         .mixedMode(MixedMode.None)
         .multiWindowAccess(false)
         .allowWindowOpenMethod(false)
-        // Keep layout height stable because the workspace already lifts its controls by the native inset.
-        .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_VISUAL)
+        // Orca lifts input controls using the native inset, so ArkWeb must keep both viewports stable.
+        .keyboardAvoidMode(WebKeyboardAvoidMode.OVERLAYS_CONTENT)
         .onLoadIntercept((event) => interceptNavigation(event.data))
         .onInterceptRequest((event) => servePackagedPage(this.abilityContext().resourceManager, event.request))
         .onPermissionRequest((event) => event.request.deny())
