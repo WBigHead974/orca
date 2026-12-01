@@ -1,4 +1,4 @@
-import { Activity } from 'lucide-react-native'
+import { Activity, PanelsTopLeft } from 'lucide-react-native'
 import { useMobileTranslation } from '../../src/i18n/use-mobile-translation'
 import { MobileSettingsSection } from '../../src/settings/mobile-settings-menu'
 import SettingsMenuScreen from '../../src/settings/settings-menu-screen'
@@ -25,6 +25,12 @@ export function HarmonySettingsMenu() {
             label: t('harmony.liveView.settings', 'Live View'),
             icon: Activity,
             onPress: () => router.push('/live-view')
+          },
+          {
+            id: 'attentionWidget',
+            label: t('harmony.attentionWidget.settings', 'Needs You widget'),
+            icon: PanelsTopLeft,
+            onPress: () => router.push('/attention-widget')
           }
         ]}
       />

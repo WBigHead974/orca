@@ -16,6 +16,10 @@ import { startMobileAppearance } from '../src/theme/mobile-appearance'
 import { Alert } from './adapters/harmony-alert-host'
 import { installHarmonyBackHandler } from './adapters/harmony-back-handler'
 import { HarmonyRpcClientProvider } from './adapters/harmony-rpc-client-provider'
+import { ATTENTION_HOME, installAttentionLaunch } from './attention-widget/attention-launch'
+import { HarmonyAttentionList } from './attention-widget/HarmonyAttentionList'
+import { HarmonyAttentionSettings } from './attention-widget/HarmonyAttentionSettings'
+import { HarmonyAttentionWidgetSync } from './attention-widget/HarmonyAttentionWidgetSync'
 import { node } from './shell-elements'
 import { HarmonyAgentLiveView } from './live-view/HarmonyAgentLiveView'
 import { HarmonyLiveViewSettings } from './live-view/HarmonyLiveViewSettings'
@@ -60,6 +64,7 @@ let openWorkspace: { id: number; close: () => void } | undefined
 const settingsScreens = new Map([
   ['/settings', HarmonySettingsMenu],
   ['/live-view', HarmonyLiveViewSettings],
+  ['/attention-widget', HarmonyAttentionSettings],
   ['/appearance-settings', AppearanceSettingsScreen],
   ['/terminal-settings', TerminalSettingsScreen],
   ['/terminal-font-settings', TerminalFontSettingsScreen],
@@ -96,6 +101,7 @@ function shellRouteScreen(entry: HarmonyRouteEntry) {
 function HarmonyApp() {
   const liveViewEnabled = useAgentLiveViewEnabled()
   const { stack, current } = useSyncExternalStore(router.subscribe, router.getSnapshot)
+  const attention = stack[0].href === ATTENTION_HOME
   const overlay = current.kind === 'overlay' || isHarmonyWorkspaceOverlay(current)
   const homeVisible = current.kind === 'home' || overlay
   const screen = shellRouteScreen(current)
@@ -107,9 +113,20 @@ function HarmonyApp() {
           <HarmonyRouteProvider entry={stack[0]}>
             <SideSafeArea>
               <MobileHomeScreen
-                keepAgentStatusLive={liveViewEnabled}
-                renderAgentStatus={(data) => (
-                  <HarmonyAgentLiveView data={data} enabled={liveViewEnabled} />
+                showHomeContent={!attention}
+                keepAgentStatusLive
+                renderAgentStatus={(data, handlers) => (
+                  <>
+                    <HarmonyAgentLiveView data={data} enabled={liveViewEnabled} />
+                    <HarmonyAttentionWidgetSync data={data} />
+                    {attention && (
+                      <HarmonyAttentionList
+                        data={data}
+                        handlers={handlers}
+                        active={current.kind === 'home'}
+                      />
+                    )}
+                  </>
                 )}
               />
             </SideSafeArea>
@@ -203,8 +220,14 @@ clearLegacy.addEventListener('click', () => {
   )
 })
 installHarmonyBackHandler({
-  fallbacks: [workspace.dismissNotice, workspace.back, router.back]
+  fallbacks: [
+    workspace.dismissNotice,
+    workspace.back,
+    router.back,
+    () => router.getSnapshot().current.href === ATTENTION_HOME && router.replace('/')
+  ]
 })
 router.subscribe(renderRoute)
+installAttentionLaunch(router)
 syncHarmonyWindow()
 void boot()

@@ -1,9 +1,18 @@
-import { UIAbility } from '@kit.AbilityKit'
+import { UIAbility, Want } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { agentLiveView } from '../web/AgentLiveView'
+import { receiveAttentionWant } from '../attention/AttentionLaunch'
 
 export default class EntryAbility extends UIAbility {
+  onCreate(want: Want): void {
+    receiveAttentionWant(want)
+  }
+
+  onNewWant(want: Want): void {
+    receiveAttentionWant(want)
+  }
+
   onDestroy(): void {
     void agentLiveView.sync('')
   }

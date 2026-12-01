@@ -67,6 +67,7 @@ export function useMobileHomeData(keepAgentStatusLive = false) {
   const [hostCatalog, setHostCatalog] = useState<HostCatalogEntry[]>([])
   // Until the catalog read lands, an empty list says nothing; a paired user must not see first-run.
   const [hostCatalogLoaded, setHostCatalogLoaded] = useState(false)
+  const [hostCatalogKnown, setHostCatalogKnown] = useState(false)
   const onboardingCheckedRef = useRef(false)
   // Drives the agent clock and Home's reads; Home stays mounted under other screens.
   const [homeFocused, setHomeFocused] = useState(false)
@@ -192,6 +193,7 @@ export function useMobileHomeData(keepAgentStatusLive = false) {
             return
           }
           setHostCatalogLoaded(true)
+          setHostCatalogKnown(catalog !== null)
           if (!catalog) {
             return
           }
@@ -303,6 +305,7 @@ export function useMobileHomeData(keepAgentStatusLive = false) {
     agentsNeedingYou,
     connectedHosts,
     hostCatalog,
+    hostCatalogKnown,
     hostCatalogLoaded,
     hostConnections,
     hostsConnecting,

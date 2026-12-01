@@ -8848,6 +8848,17 @@
     "cloneFailedLine": "无法克隆 {{name}}。"
   },
   "harmony": {
+    "attentionWidget": {
+      "settings": "待你处理卡片",
+      "showNames": "显示工作区和会话名称",
+      "privacy": "开启后，Orca 应用外也会显示这些名称。卡片在 Orca 打开且已连接时更新。",
+      "title": "待你处理",
+      "checking": "正在检查会话…",
+      "sessionUnavailable": "此会话已不可用，或已无需处理。",
+      "pair": "配对电脑",
+      "refresh": "刷新状态",
+      "empty": "没有待你处理的会话。"
+    },
     "liveView": {
       "settings": "实况窗",
       "enable": "显示智能体状态",

@@ -5,6 +5,7 @@ import { stringifyRouteHref, type RouterHref } from '../../src/navigation/route-
 const shellScreens = new Set([
   '/about',
   '/appearance-settings',
+  '/attention-widget',
   '/browser-settings',
   '/connection-log',
   '/live-view',

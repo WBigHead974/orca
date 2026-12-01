@@ -13,6 +13,7 @@ import { triggerMediumImpact } from '../platform/haptics/haptics'
 import { useSoftKeyboard } from '../platform/keyboard/keyboard-occlusion'
 import { useMobileDictationClearance } from '../dictation/mobile-dictation-host-context'
 import { useAgentListRowActions } from '../agents/use-agent-list-row-actions'
+import type { AgentListRowHandlers } from '../agents/MobileAgentListRows'
 import { useOpenMobileTasks } from '../tasks/use-open-mobile-tasks'
 import { useOpenMobileAutomations } from '../automations/use-open-mobile-automations'
 import { spacing } from '../theme/mobile-theme'
@@ -50,10 +51,12 @@ const FAB_CLEARANCE = 56 + spacing.lg
 
 export function MobileHomeScreen({
   keepAgentStatusLive,
-  renderAgentStatus
+  renderAgentStatus,
+  showHomeContent = true
 }: {
   keepAgentStatusLive?: boolean
-  renderAgentStatus?: (data: MobileHomeData) => ReactNode
+  renderAgentStatus?: (data: MobileHomeData, handlers: AgentListRowHandlers) => ReactNode
+  showHomeContent?: boolean
 } = {}) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
@@ -230,8 +233,8 @@ export function MobileHomeScreen({
   return (
     // Agent rows swipe; no gesture root sits above Home.
     <GestureHandlerRootView style={styles.fill}>
-      {renderAgentStatus?.(data)}
-      <SafeAreaView style={styles.container} edges={['top']}>
+      {renderAgentStatus?.(data, agentActions.handlers)}
+      <SafeAreaView style={showHomeContent ? styles.container : styles.hidden} edges={['top']}>
         <View style={styles.fill}>
           {HOME_TABS.map((id) =>
             visitedTabs.has(id) ? (

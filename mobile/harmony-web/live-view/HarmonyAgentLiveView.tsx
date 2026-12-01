@@ -1,18 +1,10 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
 import type { MobileHomeData } from '../../src/home/use-mobile-home-data'
 import { useMobileTranslation } from '../../src/i18n/use-mobile-translation'
 import { requestHarmonyNative } from '../native-request'
 import { liveAgentCounts } from './live-agent-counts'
 import { setAgentLiveViewError } from './live-view-status'
-
-function subscribeVisibility(listener: () => void): () => void {
-  document.addEventListener('visibilitychange', listener)
-  return () => document.removeEventListener('visibilitychange', listener)
-}
-
-function isVisible(): boolean {
-  return document.visibilityState === 'visible'
-}
+import { useDocumentVisible } from './use-document-visible'
 
 export function HarmonyAgentLiveView({
   data,
@@ -22,7 +14,7 @@ export function HarmonyAgentLiveView({
   enabled: boolean
 }) {
   const t = useMobileTranslation()
-  const visible = useSyncExternalStore(subscribeVisibility, isVisible)
+  const visible = useDocumentVisible()
   const { running, needsAttention } = liveAgentCounts(data.activeAgents)
   const hasActivity = running + needsAttention > 0
   const title = t('harmony.liveView.agentsTitle', 'Orca agents')

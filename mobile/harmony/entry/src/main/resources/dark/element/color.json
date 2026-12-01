@@ -1,0 +1,8 @@
+{
+  "color": [
+    { "name": "orca_card", "value": "#171717" },
+    { "name": "orca_card_foreground", "value": "#f0f0f0" },
+    { "name": "orca_muted_foreground", "value": "#acacac" },
+    { "name": "orca_border", "value": "#12ffffff" }
+  ]
+}

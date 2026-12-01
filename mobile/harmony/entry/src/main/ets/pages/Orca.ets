@@ -70,7 +70,8 @@ struct Orca {
             'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic',
             'loadDeviceStoreKey', 'saveDeviceStoreKey',
             'loadRelaySecret', 'saveRelaySecret', 'deleteRelaySecret', 'resolveRelayDirector',
-            'syncAgentLiveView', 'agentLiveViewAvailable'],
+            'syncAgentLiveView', 'agentLiveViewAvailable', 'hasAttentionWidgets', 'syncAttentionWidget',
+            'takeAttentionLaunch'],
           controller: this.controller,
           permission: PROXY_PERMISSION
         })
