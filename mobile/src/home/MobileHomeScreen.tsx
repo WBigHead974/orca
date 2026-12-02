@@ -13,6 +13,7 @@ import { triggerError, triggerMediumImpact } from '../platform/haptics/haptics'
 import { useSoftKeyboard } from '../platform/keyboard/keyboard-occlusion'
 import { useMobileDictationClearance } from '../dictation/mobile-dictation-host-context'
 import { useAgentListRowActions } from '../agents/use-agent-list-row-actions'
+import type { AgentListRowHandlers } from '../agents/MobileAgentListRows'
 import { useOpenMobileTasks } from '../tasks/use-open-mobile-tasks'
 import { useOpenMobileAutomations } from '../automations/use-open-mobile-automations'
 import { spacing } from '../theme/mobile-theme'
@@ -31,7 +32,7 @@ import { useOpenMobileHostEdit } from '../host-screen/identity/use-open-mobile-h
 import { mobileConnectionPathLabel } from '../transport/connection/mobile-connection-path-label'
 import { newWorkspaceOverlayHref } from '../new-workspace/new-workspace-overlay-route'
 import { handOffPastedPairingCode } from '../pairing/pasted-pairing-code'
-import { useMobileHomeData } from './use-mobile-home-data'
+import { useMobileHomeData, type MobileHomeData } from './use-mobile-home-data'
 import { useHomeSparePage } from './use-home-spare-page'
 import { HOME_TABS, type HomeTabId } from './tabs/home-tabs'
 import { MobileHomeAgentsTab } from './tabs/MobileHomeAgentsTab'
@@ -48,10 +49,18 @@ import { MobileHomeUsageTab } from './tabs/MobileHomeUsageTab'
 // The floating button's height plus its gap above the tab bar.
 const FAB_CLEARANCE = 56 + spacing.lg
 
-export function MobileHomeScreen() {
+export function MobileHomeScreen({
+  keepAgentStatusLive,
+  renderAgentStatus,
+  showHomeContent = true
+}: {
+  keepAgentStatusLive?: boolean
+  renderAgentStatus?: (data: MobileHomeData, handlers: AgentListRowHandlers) => ReactNode
+  showHomeContent?: boolean
+} = {}) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const data = useMobileHomeData()
+  const data = useMobileHomeData(keepAgentStatusLive)
   useHomeSparePage(data.hostCatalogLoaded ? data.sortedHosts.map((host) => host.id) : [])
   const insets = useSafeAreaInsets()
   const openMobileHostEdit = useOpenMobileHostEdit()
@@ -225,7 +234,8 @@ export function MobileHomeScreen() {
   return (
     // Agent rows swipe; no gesture root sits above Home.
     <GestureHandlerRootView style={styles.fill}>
-      <SafeAreaView style={styles.container} edges={['top']}>
+      {renderAgentStatus?.(data, agentActions.handlers)}
+      <SafeAreaView style={showHomeContent ? styles.container : styles.hidden} edges={['top']}>
         <View style={styles.fill}>
           {HOME_TABS.map((id) =>
             visitedTabs.has(id) ? (

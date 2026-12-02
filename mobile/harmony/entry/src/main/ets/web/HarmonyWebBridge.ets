@@ -11,11 +11,14 @@ import {
 } from './PairingCredential'
 import { scanPairingCode } from './PairingScanner'
 import { requestRelayDirector } from './RelayDirector'
+import { listenForAttentionLaunch, takeAttentionLaunch } from '../attention/AttentionLaunch'
+import { attentionWidgetIds, refreshAttentionWidgets, writeAttentionWidget } from '../attention/AttentionWidgetStore'
 
 type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
   'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey' |
-  'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector'
+  'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector' |
+  'hasAttentionWidgets' | 'syncAttentionWidget' | 'takeAttentionLaunch'
 
 const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
@@ -35,6 +38,8 @@ export class HarmonyWebBridge {
   private document = 0
   private ready = false
   private credentialWork: Promise<void> = Promise.resolve()
+  private attentionWork: Promise<void> = Promise.resolve()
+  private unlistenAttention: (() => void) | undefined
 
   constructor(controller: webview.WebviewController, context: () => common.UIAbilityContext, shellWindow: HarmonyWindow) {
     this.controller = controller
@@ -170,6 +175,10 @@ export class HarmonyWebBridge {
 
   documentReady(): void {
     this.ready = true
+    this.unlistenAttention?.()
+    this.unlistenAttention = listenForAttentionLaunch(() => {
+      this.evaluate('window.orcaHarmonyAttentionLaunch?.()').catch(() => {})
+    })
     this.publishInsets()
   }
 
@@ -195,6 +204,28 @@ export class HarmonyWebBridge {
     }).catch(() => {})
   }
 
+  hasAttentionWidgets(id: number): void {
+    this.runNativeRequest(id, 'hasAttentionWidgets', async () =>
+      String(attentionWidgetIds(this.context().filesDir).length > 0)
+    ).catch(() => {})
+  }
+
+  syncAttentionWidget(id: number, payload: string): void {
+    this.runNativeRequest(id, 'syncAttentionWidget', async () => {
+      const filesDir = this.context().filesDir
+      // A form refresh may be pending when the user revokes name visibility.
+      writeAttentionWidget(filesDir, payload)
+      const refresh = this.attentionWork.then(() => refreshAttentionWidgets(filesDir))
+      this.attentionWork = refresh.catch(() => {})
+      await refresh
+      return undefined
+    }).catch(() => {})
+  }
+
+  takeAttentionLaunch(id: number): void {
+    this.runNativeRequest(id, 'takeAttentionLaunch', async () => takeAttentionLaunch()).catch(() => {})
+  }
+
   scanPairing(id: number): void {
     this.runNativeRequest(id, 'scanPairing', () => scanPairingCode(this.context())).catch(() => {})
   }
@@ -210,6 +241,8 @@ export class HarmonyWebBridge {
   }
 
   resetDocument(): void {
+    this.unlistenAttention?.()
+    this.unlistenAttention = undefined
     this.document += 1
     this.ready = false
     this.sockets.reset()

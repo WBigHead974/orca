@@ -1,0 +1,15 @@
+{
+  "string": [
+    { "name": "attention_widget_title", "value": "Needs you" },
+    {
+      "name": "attention_widget_description",
+      "value": "See which Orca sessions need your attention."
+    },
+    { "name": "attention_widget_unknown", "value": "Status needs updating" },
+    { "name": "attention_widget_unpaired", "value": "Pair a computer" },
+    { "name": "attention_widget_running", "value": "%s running" },
+    { "name": "attention_widget_synced", "value": "Synced %s" },
+    { "name": "attention_widget_all", "value": "View all" },
+    { "name": "attention_widget_row", "value": "Session %d" }
+  ]
+}
