@@ -50,12 +50,16 @@ export async function refreshAttentionWidget(filesDir: string, id: string, paylo
   }
 }
 
-export async function syncAttentionWidgets(filesDir: string, payload: string): Promise<void> {
-  const binding = attentionBinding(payload)
+export function writeAttentionWidget(filesDir: string, payload: string): void {
+  // An empty sync request removes names from the persisted snapshot even without installed forms.
+  const redact = payload === ''
+  const binding = attentionBinding(redact ? readAttentionWidget(filesDir) : payload)
   // Keep only admitted card fields in app-private storage, never the bridge request.
   const rows: AttentionRow[] = [
-    { target: binding.firstTarget, title: binding.firstTitle, workspace: binding.firstWorkspace },
-    { target: binding.secondTarget, title: binding.secondTitle, workspace: binding.secondWorkspace }
+    { target: binding.firstTarget, title: redact ? '' : binding.firstTitle,
+      workspace: redact ? '' : binding.firstWorkspace },
+    { target: binding.secondTarget, title: redact ? '' : binding.secondTitle,
+      workspace: redact ? '' : binding.secondWorkspace }
   ]
   const clean: AttentionSnapshot = {
     state: binding.status,
@@ -73,5 +77,9 @@ export async function syncAttentionWidgets(filesDir: string, payload: string): P
     fileIo.closeSync(file)
   }
   fileIo.renameSync(`${path}.tmp`, path)
-  await Promise.all(attentionWidgetIds(filesDir).map((id) => refreshAttentionWidget(filesDir, id, safe)))
+}
+
+export async function refreshAttentionWidgets(filesDir: string): Promise<void> {
+  const payload = readAttentionWidget(filesDir)
+  await Promise.all(attentionWidgetIds(filesDir).map((id) => refreshAttentionWidget(filesDir, id, payload)))
 }

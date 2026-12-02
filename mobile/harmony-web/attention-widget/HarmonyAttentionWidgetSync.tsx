@@ -3,7 +3,11 @@ import type { MobileHomeData } from '../../src/home/use-mobile-home-data'
 import { useDocumentVisible } from './use-document-visible'
 import { requestHarmonyNative } from '../native-request'
 import { attentionSnapshot } from './attention-snapshot'
-import { useAttentionWidgetNames } from './attention-widget-preference'
+import {
+  getAttentionWidgetNames,
+  scrubAttentionWidgetNames,
+  useAttentionWidgetNames
+} from './attention-widget-preference'
 
 const REFRESH_MS = 60_000
 
@@ -13,6 +17,12 @@ export function HarmonyAttentionWidgetSync({ data }: { data: MobileHomeData }) {
   const [installed, setInstalled] = useState(false)
   const { refreshAgents } = data
   const payload = installed && visible ? JSON.stringify(attentionSnapshot(data, showNames)) : null
+
+  useEffect(() => {
+    if (visible && !getAttentionWidgetNames()) {
+      scrubAttentionWidgetNames()
+    }
+  }, [visible])
 
   useEffect(() => {
     if (!visible) {
@@ -40,10 +50,10 @@ export function HarmonyAttentionWidgetSync({ data }: { data: MobileHomeData }) {
   }, [visible, refreshAgents])
 
   useEffect(() => {
-    if (payload !== null) {
+    if (payload !== null && showNames === getAttentionWidgetNames()) {
       void requestHarmonyNative('syncAttentionWidget', payload).catch(() => undefined)
     }
-  }, [payload])
+  }, [payload, showNames])
 
   return null
 }
