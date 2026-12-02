@@ -14,6 +14,9 @@ export type HarmonyNativeOperation =
   | 'saveRelaySecret'
   | 'deleteRelaySecret'
   | 'resolveRelayDirector'
+  | 'hasAttentionWidgets'
+  | 'syncAttentionWidget'
+  | 'takeAttentionLaunch'
 
 export type HarmonyNativeResult = {
   id: number
@@ -63,6 +66,9 @@ export type HarmonyNative = {
   saveRelaySecret(id: number, key: string, value: string): void
   deleteRelaySecret(id: number, key: string): void
   resolveRelayDirector(id: number, endpoint: string, body: string, timeoutMs: number): void
+  hasAttentionWidgets(id: number): void
+  syncAttentionWidget(id: number, payload: string): void
+  takeAttentionLaunch(id: number): void
   triggerHaptic(kind: HarmonyHapticKind): void
   getWindowInsets(): string
   setSystemBarStyle(scheme: 'light' | 'dark'): void
@@ -74,6 +80,7 @@ declare global {
     orcaHarmonyNativeResult?: (result: HarmonyNativeResult) => void
     orcaHarmonySocketEvent?: (id: number, event: HarmonySocketEvent) => void
     orcaHarmonyInsets?: (insets: HarmonyWindowInsets) => void
+    orcaHarmonyAttentionLaunch?: () => void
   }
 }
 

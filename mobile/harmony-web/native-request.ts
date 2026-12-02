@@ -24,6 +24,8 @@ type RequestArgs =
         | 'deleteLegacyPairingCredential'
         | 'readText'
         | 'loadDeviceStoreKey'
+        | 'hasAttentionWidgets'
+        | 'takeAttentionLaunch'
     ]
   | [
       operation:
@@ -33,7 +35,8 @@ type RequestArgs =
         | 'deleteHostToken'
         | 'saveDeviceStoreKey'
         | 'loadRelaySecret'
-        | 'deleteRelaySecret',
+        | 'deleteRelaySecret'
+        | 'syncAttentionWidget',
       value: string
     ]
   | [operation: 'saveHostToken' | 'saveRelaySecret', key: string, secret: string]
@@ -105,6 +108,15 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
           break
         case 'deleteRelaySecret':
           native.deleteRelaySecret(id, value)
+          break
+        case 'hasAttentionWidgets':
+          native.hasAttentionWidgets(id)
+          break
+        case 'syncAttentionWidget':
+          native.syncAttentionWidget(id, value)
+          break
+        case 'takeAttentionLaunch':
+          native.takeAttentionLaunch(id)
           break
         case 'resolveRelayDirector':
           native.resolveRelayDirector(id, value, payload, timeoutMs)

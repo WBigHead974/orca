@@ -8931,6 +8931,17 @@
     "cloneFailedLine": "Couldn’t clone {{name}}."
   },
   "harmony": {
+    "attentionWidget": {
+      "settings": "Needs You widget",
+      "showNames": "Show workspace and session names",
+      "privacy": "Names can appear outside Orca when this is on. The widget updates while Orca is open and connected.",
+      "title": "Needs you",
+      "checking": "Checking the session…",
+      "sessionUnavailable": "This session is unavailable or no longer needs you.",
+      "pair": "Pair a computer",
+      "refresh": "Refresh status",
+      "empty": "No sessions need you."
+    },
     "shell": {
       "screenUnavailable": "This screen is unavailable on HarmonyOS.",
       "noPairedComputers": "No paired computers are available.",
