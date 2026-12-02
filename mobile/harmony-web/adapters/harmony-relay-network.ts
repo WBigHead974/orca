@@ -5,6 +5,9 @@ import {
 } from '../../../src/shared/concurrency/abort-signal-reason'
 import { requestHarmonyNative } from '../native-request'
 
+// The native WebSocket can stay connected while ArkWeb is suspended.
+export const RELAY_BACKGROUND_GRACE_MS: number | null = null
+
 export { createHarmonySocket as openRelaySocket } from '../native-websocket'
 
 const directorResponse = z.object({
