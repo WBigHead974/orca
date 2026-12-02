@@ -61,7 +61,7 @@ const homeQueryOptions = <TData>(
   host: HomeHost
 ) => hostObserverOptions(query, host.client, host.hostId, HOST_LIST_TARGET, NO_HOST_LIST_INPUT)
 
-export function useMobileHomeData(keepAgentStatusLive = false) {
+export function useMobileHomeData() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [hostCatalog, setHostCatalog] = useState<HostCatalogEntry[]>([])
@@ -121,11 +121,11 @@ export function useMobileHomeData(keepAgentStatusLive = false) {
     },
     [homeHosts, isLive]
   )
-  // The system Live View can keep its agent feed observed while other app screens cover Home.
+  // A hidden Home reads nothing; coming back reads what went stale meanwhile.
   const worktreeInfo = useQueries({
     queries: countsQueries,
     combine: combineCounts,
-    subscribed: homeFocused || keepAgentStatusLive
+    subscribed: homeFocused
   })
   const statsQueries = useMemo(
     () => homeHosts.map((host) => homeQueryOptions(homeStatsQuery, host)),
@@ -216,7 +216,7 @@ export function useMobileHomeData(keepAgentStatusLive = false) {
   const sortedHosts = useMemo(() => sortHostsByLastConnected(hosts), [hosts])
   const sortedHostCatalog = useMemo(() => sortHostsByLastConnected(hostCatalog), [hostCatalog])
   // One clock for every agent count, so Feed, the Agents badge and each desktop agree.
-  const now = useNow(30_000, homeFocused || keepAgentStatusLive)
+  const now = useNow(30_000, homeFocused)
   // A write's read is fresh, not one already out: that one may predate the write it must carry. The cached
   // rows stay its delta base, so the desktop answers with only what changed. Pull to refresh joins a read
   // already out instead, so it never cancels the one a write awaits.

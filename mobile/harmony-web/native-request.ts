@@ -24,7 +24,6 @@ type RequestArgs =
         | 'deleteLegacyPairingCredential'
         | 'readText'
         | 'loadDeviceStoreKey'
-        | 'agentLiveViewAvailable'
     ]
   | [
       operation:
@@ -34,8 +33,7 @@ type RequestArgs =
         | 'deleteHostToken'
         | 'saveDeviceStoreKey'
         | 'loadRelaySecret'
-        | 'deleteRelaySecret'
-        | 'syncAgentLiveView',
+        | 'deleteRelaySecret',
       value: string
     ]
   | [operation: 'saveHostToken' | 'saveRelaySecret', key: string, secret: string]
@@ -107,12 +105,6 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
           break
         case 'deleteRelaySecret':
           native.deleteRelaySecret(id, value)
-          break
-        case 'syncAgentLiveView':
-          native.syncAgentLiveView(id, value)
-          break
-        case 'agentLiveViewAvailable':
-          native.agentLiveViewAvailable(id)
           break
         case 'resolveRelayDirector':
           native.resolveRelayDirector(id, value, payload, timeoutMs)

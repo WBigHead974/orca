@@ -14,8 +14,6 @@ export type HarmonyNativeOperation =
   | 'saveRelaySecret'
   | 'deleteRelaySecret'
   | 'resolveRelayDirector'
-  | 'syncAgentLiveView'
-  | 'agentLiveViewAvailable'
 
 export type HarmonyNativeResult = {
   id: number
@@ -65,8 +63,6 @@ export type HarmonyNative = {
   saveRelaySecret(id: number, key: string, value: string): void
   deleteRelaySecret(id: number, key: string): void
   resolveRelayDirector(id: number, endpoint: string, body: string, timeoutMs: number): void
-  syncAgentLiveView(id: number, payload: string): void
-  agentLiveViewAvailable(id: number): void
   triggerHaptic(kind: HarmonyHapticKind): void
   getWindowInsets(): string
   setSystemBarStyle(scheme: 'light' | 'dark'): void

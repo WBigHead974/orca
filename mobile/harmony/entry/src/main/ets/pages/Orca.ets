@@ -69,8 +69,7 @@ struct Orca {
             'deleteHostToken', 'readLegacyPairingCredential', 'deleteLegacyPairingCredential',
             'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic',
             'loadDeviceStoreKey', 'saveDeviceStoreKey',
-            'loadRelaySecret', 'saveRelaySecret', 'deleteRelaySecret', 'resolveRelayDirector',
-            'syncAgentLiveView', 'agentLiveViewAvailable'],
+            'loadRelaySecret', 'saveRelaySecret', 'deleteRelaySecret', 'resolveRelayDirector'],
           controller: this.controller,
           permission: PROXY_PERMISSION
         })
