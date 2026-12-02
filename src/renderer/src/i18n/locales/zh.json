@@ -2628,7 +2628,9 @@
           "kimiCredentialsUnreadable": "无法读取 Kimi 凭据",
           "kimiNotSignedIn": "未登录 Kimi Code",
           "kimiQuotaWindowsMissing": "Kimi 用量响应未包含配额窗口",
-          "kimiSessionExpired": "Kimi 会话已过期 — 请在 {{where}} 运行 kimi，然后重试用量",
+          "kimiSessionExpiredLocal": "Kimi 会话已过期 — 请在运行 Orca 的电脑上运行 kimi，然后再次查询用量",
+          "kimiSessionExpiredWsl": "Kimi 会话已过期 — 请在 WSL（{{distro}}）中运行 kimi，然后再次查询用量",
+          "kimiSessionExpiredWslDefault": "Kimi 会话已过期 — 请在默认 WSL 发行版中运行 kimi，然后再次查询用量",
           "kimiUsageFailedHttp": "Kimi 用量请求失败 (HTTP {{status}})",
           "kimiUsageRequestFailed": "Kimi 用量请求失败",
           "kimiUsageUnauthorizedHttp": "Kimi 用量请求未授权 (HTTP {{status}})",
@@ -8943,10 +8945,10 @@
           "9f741627a7": "Kagi 会话链接已清除",
           "d5c8b94c5b": "保存",
           "ff450194cd": "Kagi 私密会话链接",
-          "e383683485": "https://kagi.com/search?Token=...",
+          "e383683485": "https://kagi.com/search?token=...",
           "81409d9362": "Kagi 身份验证的可选私人会话链接",
           "3e5b7c6c25": "Kagi 会话链接已保存",
-          "0911d5fa4c": "输入来自 https://kagi.com/search?Token=... 的 Kagi 私人会话链接"
+          "0911d5fa4c": "输入来自 https://kagi.com/search?token=... 的 Kagi 私人会话链接"
         },
         "KeybindingsFileActions": {
           "9e24c0e858": "在 Cursor 中打开",
@@ -12241,9 +12243,7 @@
                   "793a06e899": "重新检查",
                   "1a9475dace": "了解更多",
                   "19fb419c12": "Gitea 凭据已配置但无法通过身份验证，请检查 token、API 基础 URL 和仓库权限，如果环境变量已更改，请重启 Orca",
-                  "60708f23da": "仅在 Orca 无法从 Git 远程地址推导出 API URL 时才需要设置",
                   "709057ad91": "ORCA_GITEA_API_BASE_URL",
-                  "6da9dfa5de": "用于私有仓库",
                   "6d5c2a3005": "ORCA_GITEA_TOKEN",
                   "fcbe0469fd": "公开仓库会根据 Git 远程地址自动检测，请设置",
                   "0613928cb3": "此运行时暂不支持 Gitea 状态",
@@ -14190,9 +14190,7 @@
           "use": "使用"
         },
         "PluginsAlphaNotice": {
-          "label": "Alpha 版：",
-          "body": "插件接口可能会变化，细节可能有所不同",
-          "dismiss": "关闭 Alpha 版提示"
+          "body": "插件接口可能会变化，细节可能有所不同"
         },
         "PluginStatus": {
           "needsReview": "需要审查",
@@ -18661,7 +18659,7 @@
         },
         "AutomationSessionField": {
           "f3c76dce51": "重复利用",
-          "c90888ee94": "全新",
+          "c90888ee94": "新会话",
           "b675112193": "重用将未来的运行发送到之前的实时自动化会话,如果该会话结束，Orca 将开始新的会话",
           "4bdce31f37": "会话重用帮助",
           "5ad314118e": "会话"
@@ -18743,7 +18741,7 @@
           "1c3bfd38fe": "恢复外部自动化",
           "0def1693bb": "暂停外部自动化",
           "cc77ba88ff": "运行外部自动化",
-          "5820648765": "上次",
+          "5820648765": "上次：",
           "20fd7a3a15": "下一步",
           "c6695e6fbd": "外部自动化",
           "5524365227": "OpenClaw",
@@ -21477,7 +21475,7 @@
         "copyIdentity": "复制 {{value0}}",
         "detachedCommit": "提交 {{head}}（非分支）",
         "mainCheckout": "主工作树",
-        "turnWorking": "此聊天的智能体正在工作。请在其回合结束后再切换分支",
+        "turnWorking": "请等待此聊天回合完成",
         "worktree": "工作树"
       },
       "explicitChatWindows": "此智能体的聊天暂不支持 Windows。请改为在终端中打开",
@@ -21986,6 +21984,7 @@
         "opensAntigravitySettings": "打开设置 → 账户 → Antigravity",
         "signIn": "登录",
         "signsInClaudeAccount": "登录此 Claude 账户",
+        "signsInCodexAccount": "登录此 Codex 账户",
         "runsCommand": "在终端中运行 {{command}}",
         "thenSlashCommand": "请先登录，然后输入 {{slashCommand}}",
         "signsInAgy": "在浏览器中使用 Google 登录 agy"
@@ -24907,7 +24906,7 @@
       "conflict": "切换分支前，请完成或中止 {{operation}}",
       "dirty_one": "切换分支前，请提交或放弃 {{count}} 个已更改的文件",
       "dirty_other": "切换分支前，请提交或放弃 {{count}} 个已更改的文件",
-      "agentWorking": "有智能体正在此工作区中工作。请在其完成后再切换分支；如果它已停止，请关闭其标签页",
+      "agentWorking": "请等待智能体完成",
       "listFailed": "Orca 无法列出本地分支。请尝试重新打开选择器",
       "discoveryFailed": "Orca 找不到远程分支。你仍然可以切换本地分支或创建分支",
       "switchFailed": "Orca 无法切换分支。请重试",
@@ -24983,8 +24982,8 @@
       "checking": "检查中…",
       "error": "无法检查状态，正在重试…",
       "unavailable": "此计算机目前无法使用搜索",
-      "unreadable": "无法读取 {{failed}} 个会话，稍后将重试",
-      "roots": "无法检查 {{roots}} 个会话文件夹",
+      "unreadable_other": "无法读取 {{count}} 个会话，稍后将重试",
+      "roots_other": "无法检查 {{count}} 个会话文件夹",
       "searchable": "{{sessions}} 个会话 · {{messages}} 条消息可搜索",
       "searchableSessions": "{{sessions}} 个会话可搜索",
       "catchingUp": "已索引 {{indexed}}/{{total}} 个会话 · {{messages}} 条消息可搜索",

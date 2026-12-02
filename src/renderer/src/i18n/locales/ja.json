@@ -2670,7 +2670,9 @@
           "kimiCredentialsUnreadable": "Kimi の認証情報を読み取れません",
           "kimiNotSignedIn": "Kimi Code にサインインしていません",
           "kimiQuotaWindowsMissing": "Kimi の使用量レスポンスにクォータの期間が含まれていませんでした",
-          "kimiSessionExpired": "Kimi のセッションの有効期限が切れました — kimi を実行してから（{{where}}）、使用量の取得を再試行してください。",
+          "kimiSessionExpiredLocal": "Kimi のセッションの有効期限が切れました — Orca を実行しているコンピュータで kimi を実行してから、使用量の取得を再試行してください。",
+          "kimiSessionExpiredWsl": "Kimi のセッションの有効期限が切れました — WSL（{{distro}}）内で kimi を実行してから、使用量の取得を再試行してください。",
+          "kimiSessionExpiredWslDefault": "Kimi のセッションの有効期限が切れました — 既定の WSL ディストリビューションで kimi を実行してから、使用量の取得を再試行してください。",
           "kimiUsageFailedHttp": "Kimi の使用量リクエストに失敗しました（HTTP {{status}}）",
           "kimiUsageRequestFailed": "Kimi の使用量リクエストに失敗しました",
           "kimiUsageUnauthorizedHttp": "Kimi の使用量リクエストが認証されていません（HTTP {{status}}）",
@@ -12219,9 +12221,7 @@
                   "793a06e899": "再確認",
                   "1a9475dace": "詳しく見る",
                   "19fb419c12": "Gitea の認証情報は設定されていますが、認証できませんでした。トークン、API ベース URL、リポジトリの権限を確認し、環境変数を変更した場合は Orca を再起動してください。",
-                  "60708f23da": "は、Orca がリモートから API URL を取得できない場合のみ設定します。",
                   "709057ad91": "ORCA_GITEA_API_BASE_URL",
-                  "6da9dfa5de": "（プライベートリポジトリ用）。また、",
                   "6d5c2a3005": "ORCA_GITEA_TOKEN",
                   "fcbe0469fd": "パブリックリポジトリは git リモートから検出されます。設定:",
                   "0613928cb3": "このランタイムでは、Gitea の状態をまだ取得できません。",
@@ -14140,9 +14140,7 @@
           "use": "使用"
         },
         "PluginsAlphaNotice": {
-          "label": "アルファ版：",
-          "body": "プラグインのインターフェースは変更される可能性があります。細かな違いが生じることがあります。",
-          "dismiss": "アルファ版のお知らせを閉じる"
+          "body": "プラグインのインターフェースは変更される可能性があります。細かな違いが生じることがあります。"
         },
         "PluginStatus": {
           "needsReview": "レビュー待ち",
@@ -21619,7 +21617,7 @@
         "copyIdentity": "{{value0}} をコピー",
         "detachedCommit": "コミット {{head}}（ブランチではありません）",
         "mainCheckout": "メインチェックアウト",
-        "turnWorking": "このチャットの Agent が作業中です。ターンが終わってからブランチを切り替えてください。",
+        "turnWorking": "このターンの完了を待ってください。",
         "worktree": "ワークツリー"
       },
       "creationChatNotOpened": "ワークツリーの準備はできましたが、チャットを開けませんでした。再試行すると、メッセージを入力した状態でチャットを開きます。",
@@ -22037,6 +22035,7 @@
         "opensAntigravitySettings": "設定 → アカウント → Antigravity を開きます",
         "signIn": "サインイン",
         "signsInClaudeAccount": "この Claude アカウントにサインインします",
+        "signsInCodexAccount": "この Codex アカウントにサインインします",
         "runsCommand": "ターミナルで {{command}} を実行します",
         "thenSlashCommand": "サインインしてから {{slashCommand}} を入力してください。",
         "signsInAgy": "ブラウザで Google を使って agy にサインインします"
@@ -24885,7 +24884,7 @@
       "conflict": "ブランチを切り替える前に {{operation}} を完了または中止してください。",
       "dirty_one": "ブランチを切り替える前に、変更された {{count}} 個のファイルをコミットまたは破棄してください。",
       "dirty_other": "ブランチを切り替える前に、変更された {{count}} 個のファイルをコミットまたは破棄してください。",
-      "agentWorking": "このワークスペースで Agent が作業中です。完了してからブランチを切り替えるか、停止している場合はそのタブを閉じてください。",
+      "agentWorking": "Agent の完了を待ってください。",
       "listFailed": "ローカルブランチを一覧表示できませんでした。ピッカーを開き直してください。",
       "discoveryFailed": "リモートブランチを検索できませんでした。ローカルブランチへの切り替えやブランチの作成は引き続き可能です。",
       "switchFailed": "ブランチを切り替えられませんでした。もう一度お試しください。",
@@ -24961,8 +24960,8 @@
       "checking": "確認中…",
       "error": "ステータスを確認できませんでした。再試行中…",
       "unavailable": "現在、このコンピュータでは検索を利用できません。",
-      "unreadable": "{{failed}} セッションを読み取れなかったため、再試行されます。",
-      "roots": "{{roots}} セッションフォルダーをチェックできませんでした。",
+      "unreadable_other": "{{count}} 件のセッションを読み取れなかったため、再試行します。",
+      "roots_other": "{{count}} 個のセッションフォルダーを確認できませんでした。",
       "searchable": "{{sessions}} セッション · {{messages}} メッセージが検索可能",
       "searchableSessions": "{{sessions}} セッションが検索可能",
       "catchingUp": "{{total}} セッション中 {{indexed}}、{{messages}} メッセージが検索可能",

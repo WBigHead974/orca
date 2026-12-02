@@ -3382,7 +3382,9 @@
           "kimiCredentialsUnreadable": "無法讀取 Kimi 憑證",
           "kimiNotSignedIn": "尚未登入 Kimi Code",
           "kimiQuotaWindowsMissing": "Kimi 用量回應未包含配額週期",
-          "kimiSessionExpired": "Kimi 工作階段已過期。請執行 kimi（執行位置：{{where}}），然後重新讀取用量。",
+          "kimiSessionExpiredLocal": "Kimi 工作階段已過期。請在執行 Orca 的電腦上執行 kimi，然後重新讀取用量。",
+          "kimiSessionExpiredWsl": "Kimi 工作階段已過期。請在 WSL（{{distro}}）中執行 kimi，然後重新讀取用量。",
+          "kimiSessionExpiredWslDefault": "Kimi 工作階段已過期。請在預設 WSL 發行版中執行 kimi，然後重新讀取用量。",
           "kimiUsageFailedHttp": "Kimi 用量請求失敗（HTTP {{status}}）",
           "kimiUsageRequestFailed": "Kimi 用量請求失敗",
           "kimiUsageUnauthorizedHttp": "Kimi 用量請求未獲授權（HTTP {{status}}）",
@@ -12943,9 +12945,7 @@
                   "793a06e899": "重新檢查",
                   "1a9475dace": "瞭解更多",
                   "19fb419c12": "Gitea 憑證已設定但無法通過身分驗證。請檢查權杖、API 基礎 URL 和存放庫權限；如果環境變數已變更，請重新啟動 Orca。",
-                  "60708f23da": "僅當 Orca 無法從遠端推導出 API URL 時。",
                   "709057ad91": "ORCA_GITEA_API_BASE_URL",
-                  "6da9dfa5de": "用於私有存放庫，並設定",
                   "6d5c2a3005": "ORCA_GITEA_TOKEN",
                   "fcbe0469fd": "公開存放庫會從其 git remote 偵測。設定",
                   "0613928cb3": "此執行環境尚無法提供 Gitea 狀態。",
@@ -15019,9 +15019,7 @@
           "devUnverified": "開發 · 未驗證"
         },
         "PluginsAlphaNotice": {
-          "label": "Alpha：",
-          "body": "外掛介面可能會變更，部分細節仍可能調整。",
-          "dismiss": "關閉 Alpha 提示"
+          "body": "外掛介面可能會變更，部分細節仍可能調整。"
         },
         "PluginStatus": {
           "needsReview": "需要審查",
@@ -22293,7 +22291,7 @@
         "copyIdentity": "複製 {{value0}}",
         "detachedCommit": "提交 {{head}}（非分支）",
         "mainCheckout": "主要工作副本",
-        "turnWorking": "此聊天的代理正在工作。請在其回合結束後再切換分支。",
+        "turnWorking": "請等待此聊天回合完成。",
         "worktree": "工作樹"
       },
       "creationChatNotOpened": "你的工作樹已就緒，但無法開啟聊天。請重試，以帶著你的訊息開啟聊天。",
@@ -22625,6 +22623,7 @@
         "opensAntigravitySettings": "開啟「設定 → 帳戶 → Antigravity」",
         "signIn": "登入",
         "signsInClaudeAccount": "登入此 Claude 帳戶",
+        "signsInCodexAccount": "登入此 Codex 帳戶",
         "runsCommand": "在終端機中執行 {{command}}",
         "thenSlashCommand": "登入後，輸入 {{slashCommand}}。",
         "signsInAgy": "在你的瀏覽器中以 Google 登入 agy"
@@ -24908,7 +24907,7 @@
       "conflict": "切換分支前，請完成或中止 {{operation}}。",
       "dirty_one": "切換分支前，請提交或捨棄 {{count}} 個已變更的檔案。",
       "dirty_other": "切換分支前，請提交或捨棄 {{count}} 個已變更的檔案。",
-      "agentWorking": "有代理正在此工作區中工作。請在其完成後再切換分支；如果它已停止，請關閉其分頁。",
+      "agentWorking": "請等待代理完成。",
       "listFailed": "Orca 無法列出本機分支。請嘗試重新開啟選擇器。",
       "discoveryFailed": "Orca 找不到遠端分支。你仍然可以切換本機分支或建立分支。",
       "switchFailed": "Orca 無法切換分支。請再試一次。",
@@ -25025,8 +25024,8 @@
       "checking": "檢查中…",
       "error": "無法檢查狀態。正在重試…",
       "unavailable": "此電腦目前無法使用搜尋。",
-      "unreadable": "無法讀取 {{failed}} 個工作階段，稍後會重試。",
-      "roots": "無法檢查 {{roots}} 個工作階段資料夾。",
+      "unreadable_other": "無法讀取 {{count}} 個工作階段，稍後會重試。",
+      "roots_other": "無法檢查 {{count}} 個工作階段資料夾。",
       "searchable": "可搜尋 {{sessions}} 個工作階段 · {{messages}} 則訊息",
       "searchableSessions": "可搜尋 {{sessions}} 個工作階段",
       "catchingUp": "已為 {{total}} 個工作階段中的 {{indexed}} 個建立索引 · 可搜尋 {{messages}} 則訊息",

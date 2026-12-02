@@ -316,7 +316,7 @@
       "dirty_one": "Faça commit ou descarte {{count}} arquivo alterado antes de trocar de branch.",
       "dirty_other": "Faça commit ou descarte {{count}} arquivos alterados antes de trocar de branch.",
       "dirty_many": "Faça commit ou descarte {{count}} arquivos alterados antes de trocar de branch.",
-      "agentWorking": "Um agente está trabalhando neste espaço de trabalho. Troque de branch quando ele terminar ou feche a aba dele se ele tiver parado.",
+      "agentWorking": "Aguarde o agente terminar.",
       "listFailed": "O Orca não conseguiu listar os branches locais. Tente reabrir o seletor.",
       "discoveryFailed": "O Orca não encontrou branches remotos. Você ainda pode trocar para branches locais ou criar um branch.",
       "switchFailed": "O Orca não conseguiu trocar de branch. Tente novamente.",
@@ -1119,8 +1119,12 @@
       "checking": "Verificando…",
       "error": "Não foi possível verificar o status. Tentando novamente…",
       "unavailable": "A busca não está disponível neste computador agora.",
-      "unreadable": "{{failed}} sessões não puderam ser lidas e serão tentadas novamente.",
-      "roots": "{{roots}} pastas de sessão não puderam ser verificadas.",
+      "unreadable_one": "{{count}} sessão não pôde ser lida; uma nova tentativa será feita.",
+      "unreadable_many": "{{count}} sessões não puderam ser lidas; uma nova tentativa será feita.",
+      "unreadable_other": "{{count}} sessões não puderam ser lidas; uma nova tentativa será feita.",
+      "roots_one": "{{count}} pasta de sessão não pôde ser verificada.",
+      "roots_many": "{{count}} pastas de sessão não puderam ser verificadas.",
+      "roots_other": "{{count}} pastas de sessão não puderam ser verificadas.",
       "searchable": "{{sessions}} sessões · {{messages}} mensagens pesquisáveis",
       "searchableSessions": "{{sessions}} sessões pesquisáveis",
       "catchingUp": "{{indexed}} de {{total}} sessões · {{messages}} mensagens pesquisáveis",
@@ -4528,7 +4532,9 @@
           "kimiCredentialsUnreadable": "Não foi possível ler as credenciais do Kimi",
           "kimiNotSignedIn": "Não conectado ao Kimi Code",
           "kimiQuotaWindowsMissing": "A resposta de uso do Kimi não incluiu as janelas de cota",
-          "kimiSessionExpired": "A sessão do Kimi expirou — execute kimi {{where}} e tente consultar o uso novamente.",
+          "kimiSessionExpiredLocal": "A sessão do Kimi expirou — execute kimi no computador em que o Orca está rodando e tente consultar o uso novamente.",
+          "kimiSessionExpiredWsl": "A sessão do Kimi expirou — execute kimi dentro do WSL ({{distro}}) e tente consultar o uso novamente.",
+          "kimiSessionExpiredWslDefault": "A sessão do Kimi expirou — execute kimi na distribuição padrão do WSL e tente consultar o uso novamente.",
           "kimiUsageFailedHttp": "A solicitação de uso do Kimi falhou (HTTP {{status}})",
           "kimiUsageRequestFailed": "A solicitação de uso do Kimi falhou",
           "kimiUsageUnauthorizedHttp": "Solicitação de uso do Kimi não autorizada (HTTP {{status}})",
@@ -7908,9 +7914,7 @@
                   "793a06e899": "Verificar novamente",
                   "1a9475dace": "Saiba mais",
                   "19fb419c12": "As credenciais do Gitea estão configuradas, mas não foi possível autenticar. Verifique o token, a URL base da API e as permissões do repositório, depois reinicie o Orca se as variáveis de ambiente mudaram.",
-                  "60708f23da": "somente quando o Orca não conseguir derivar a URL da API a partir do remote.",
                   "709057ad91": "ORCA_GITEA_API_BASE_URL",
-                  "6da9dfa5de": "para repositórios privados, e defina",
                   "6d5c2a3005": "ORCA_GITEA_TOKEN",
                   "fcbe0469fd": "Repositórios públicos são detectados a partir do seu remote git. Defina",
                   "0613928cb3": "O status do Gitea ainda não está disponível neste runtime.",
@@ -11273,9 +11277,7 @@
           "use": "Usar"
         },
         "PluginsAlphaNotice": {
-          "label": "Alpha:",
-          "body": "A interface de plugins pode mudar. Espere nuances.",
-          "dismiss": "Dispensar aviso Alpha"
+          "body": "A interface de plugins pode mudar. Espere nuances."
         },
         "PluginStatus": {
           "needsReview": "Precisa de revisão",
@@ -23687,7 +23689,7 @@
         "copyIdentity": "Copiar {{value0}}",
         "detachedCommit": "Commit {{head}} (não é uma branch)",
         "mainCheckout": "Checkout principal",
-        "turnWorking": "O agente deste chat está trabalhando. Troque de branch quando o turno dele terminar.",
+        "turnWorking": "Aguarde este turno terminar.",
         "worktree": "Worktree"
       },
       "explicitChatWindows": "O chat deste agente ainda não está disponível no Windows. Abra-o em um terminal.",
@@ -23994,6 +23996,7 @@
         "opensAntigravitySettings": "Abre Configurações → Contas → Antigravity",
         "signIn": "Entrar",
         "signsInClaudeAccount": "Faz login nesta conta do Claude",
+        "signsInCodexAccount": "Faz login nesta conta do Codex",
         "runsCommand": "Executa {{command}} em um terminal",
         "thenSlashCommand": "Entre e depois digite {{slashCommand}}.",
         "signsInAgy": "Faz login do agy com o Google no seu navegador"

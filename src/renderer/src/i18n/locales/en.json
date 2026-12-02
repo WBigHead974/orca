@@ -2458,6 +2458,18 @@
         "browserBlockGuidance": "End the browser process (PID {{pids}}), then retry. Its server keeps running.",
         "browserBlockGuidanceMany": "End the browser processes (PIDs {{pids}}), then retry. Their servers keep running."
       }
+    },
+    "integrations": {
+      "gitea": {
+        "invalidServerUrl": "Enter a valid http:// or https:// Gitea server URL.",
+        "serverUrlPlaceholder": "https://git.company.com",
+        "serverUrlLabel": "Gitea server URL",
+        "saveServerUrl": "Save",
+        "tokenNeedsServerUrl": "is set. Enter your Gitea server URL below (or set",
+        "tokenNeedsServerUrlSuffix": ") so Orca only sends your token to your Gitea host.",
+        "configureServerUrlPrompt": "and enter your Gitea server URL below (or set",
+        "configureServerUrlPromptSuffix": ") for private repositories."
+      }
     }
   },
   "menu": {
@@ -3580,7 +3592,9 @@
           "kimiCredentialsUnreadable": "Unable to read Kimi credentials",
           "kimiNotSignedIn": "Not signed in to Kimi Code",
           "kimiQuotaWindowsMissing": "Kimi usage response did not include quota windows",
-          "kimiSessionExpired": "Kimi session expired — run kimi {{where}}, then retry usage.",
+          "kimiSessionExpiredLocal": "Kimi session expired — run kimi on the computer running Orca, then retry usage.",
+          "kimiSessionExpiredWsl": "Kimi session expired — run kimi inside WSL ({{distro}}), then retry usage.",
+          "kimiSessionExpiredWslDefault": "Kimi session expired — run kimi in the default WSL distro, then retry usage.",
           "kimiUsageFailedHttp": "Kimi usage request failed (HTTP {{status}})",
           "kimiUsageRequestFailed": "Kimi usage request failed",
           "kimiUsageUnauthorizedHttp": "Kimi usage request unauthorized (HTTP {{status}})",
@@ -13302,9 +13316,7 @@
                   "793a06e899": "Re-check",
                   "1a9475dace": "Learn more",
                   "19fb419c12": "Gitea credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Orca if environment variables changed.",
-                  "60708f23da": "only when Orca cannot derive the API URL from the remote.",
                   "709057ad91": "ORCA_GITEA_API_BASE_URL",
-                  "6da9dfa5de": "for private repositories, and set",
                   "6d5c2a3005": "ORCA_GITEA_TOKEN",
                   "fcbe0469fd": "Public repositories are detected from their git remote. Set",
                   "0613928cb3": "Gitea status is not available in this runtime yet.",
@@ -15313,9 +15325,7 @@
           "use": "Use"
         },
         "PluginsAlphaNotice": {
-          "label": "Alpha:",
-          "body": "The plugin interface may change. Expect nuances.",
-          "dismiss": "Dismiss Alpha notice"
+          "body": "The plugin interface may change. Expect nuances."
         },
         "PluginStatus": {
           "needsReview": "Needs review",
@@ -22952,7 +22962,7 @@
         "copyIdentity": "Copy {{value0}}",
         "detachedCommit": "Commit {{head}} (not a branch)",
         "mainCheckout": "Main checkout",
-        "turnWorking": "This chat's agent is working. Switch branches after its turn finishes.",
+        "turnWorking": "Wait for this chat's turn to finish.",
         "worktree": "Worktree"
       },
       "creationChatNotOpened": "Your worktree is ready, but the chat could not open. Retry to open it with your message.",
@@ -23353,6 +23363,7 @@
         "opensAntigravitySettings": "Opens Settings → Accounts → Antigravity",
         "signIn": "Sign in",
         "signsInClaudeAccount": "Signs in this Claude account",
+        "signsInCodexAccount": "Signs in this Codex account",
         "runsCommand": "Runs {{command}} in a terminal",
         "thenSlashCommand": "Sign in, then type {{slashCommand}}.",
         "signsInAgy": "Signs agy in with Google in your browser"
@@ -23434,7 +23445,10 @@
         "clearAllLabel_other": "Clear all {{count}} failed workers",
         "loadingWorker": "Loading worker…",
         "resultUnavailable": "Worker result unavailable",
+        "subagentResultUnavailable": "Subagent result unavailable",
         "workersRegion": "Workers",
+        "subagentsRegion": "Subagents",
+        "workersAndSubagentsRegion": "Workers and subagents",
         "clearName": "Clear {{name}}",
         "stopUnavailable": "Stop {{name}} · {{title}} unavailable · {{reason}}",
         "stopName": "Stop {{name}} · {{title}}",
@@ -23451,13 +23465,15 @@
         "unavailableState": "Status unavailable",
         "needsYou": "Waiting on you",
         "worker": "Worker",
-        "agent": "Agent",
+        "agent": "Subagent",
         "command": "Command",
         "workflow": "Workflow",
         "monitor": "Monitor",
         "task": "Task",
         "workerCount_one": "{{count}} worker",
         "workerCount_other": "{{count}} workers",
+        "subagentCount_one": "{{count}} subagent",
+        "subagentCount_other": "{{count}} subagents",
         "failedCount": "{{count}} failed",
         "needsYouCount": "{{count}} needs you",
         "newQuestions_one": "{{count}} new worker question waiting on you",
@@ -23481,6 +23497,8 @@
         "commandCount_one": "{{count}} command",
         "commandCount_other": "{{count}} commands",
         "mixedRegion": "Workers and background commands",
+        "subagentsAndCommandsRegion": "Subagents and background commands",
+        "allMixedRegion": "Workers, subagents, and background commands",
         "commandsRegion": "Background commands",
         "stopSubagentsAndCommands": "Stop subagents and commands",
         "workersKeepRunning": "Workers keep running",
@@ -25545,7 +25563,7 @@
       "conflict": "Finish or abort the {{operation}} before switching branches.",
       "dirty_one": "Commit or discard {{count}} changed file before switching branches.",
       "dirty_other": "Commit or discard {{count}} changed files before switching branches.",
-      "agentWorking": "An agent is working in this workspace. Switch branches after it finishes, or close its tab if it has stopped.",
+      "agentWorking": "Wait for the agent to finish.",
       "listFailed": "Orca couldn't list local branches. Try reopening the picker.",
       "discoveryFailed": "Orca couldn't find remote branches. You can still switch local branches or create a branch.",
       "switchFailed": "Orca couldn't switch branches. Try again.",
@@ -25665,8 +25683,10 @@
       "checking": "Checking…",
       "error": "Could not check status. Retrying…",
       "unavailable": "Search is not available on this computer right now.",
-      "unreadable": "{{failed}} sessions could not be read and will be retried.",
-      "roots": "{{roots}} session folders could not be checked.",
+      "unreadable_one": "{{count}} session could not be read and will be retried.",
+      "unreadable_other": "{{count}} sessions could not be read and will be retried.",
+      "roots_one": "{{count}} session folder could not be checked.",
+      "roots_other": "{{count}} session folders could not be checked.",
       "searchable": "{{sessions}} sessions · {{messages}} messages searchable",
       "searchableSessions": "{{sessions}} sessions searchable",
       "catchingUp": "{{indexed}} of {{total}} sessions · {{messages}} messages searchable",
@@ -31958,7 +31978,20 @@
     "toDo": "To do",
     "openInBotMacHint": "Open in bot (⌘-click)",
     "openInBotOtherHint": "Open in bot (Ctrl-click)",
-    "openInBot": "Open in bot"
+    "openInBot": "Open in bot",
+    "showRead": "Show read activity",
+    "select": "Select",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "clear": "Clear",
+    "selectRows": "Select rows",
+    "selectMenu": "Select by",
+    "pickAll": "All",
+    "pickNone": "None",
+    "pickRead": "Read",
+    "pickUnread": "Unread",
+    "pickedCount": "{{count}} selected",
+    "unreads": "Unreads"
   },
   "statusBar": {
     "attention": {

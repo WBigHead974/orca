@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { constants as fsConstants } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { removeChromiumDisabledSessionBus } from '../../pty/shell-startup/chromium-session-bus-env'
 import { trackRustNativeDaemonLaunch } from '../../telemetry/rust-native-daemon-telemetry'
 import {
@@ -51,19 +51,14 @@ export function rustDaemonCandidates(
 }
 
 export async function resolveRustDaemonBinary(): Promise<string | null> {
-  // Default ON on macOS & Linux (`ORCA_USE_RUST_DAEMON=0` kill switch); opt-in on Windows (`=1`).
-  const enabled =
-    process.platform === 'win32'
-      ? process.env.ORCA_USE_RUST_DAEMON === '1'
-      : process.env.ORCA_USE_RUST_DAEMON !== '0'
+  // Default ON on macOS, Linux, and Windows (`ORCA_USE_RUST_DAEMON=0` kill switch).
+  const enabled = process.env.ORCA_USE_RUST_DAEMON !== '0'
   if (!enabled) {
-    if (process.platform !== 'win32') {
-      trackRustNativeDaemonLaunch({
-        daemon: 'terminal_host',
-        outcome: 'fallback_node',
-        reason: 'disabled_env'
-      })
-    }
+    trackRustNativeDaemonLaunch({
+      daemon: 'terminal_host',
+      outcome: 'fallback_node',
+      reason: 'disabled_env'
+    })
     return null
   }
   const binName = process.platform === 'win32' ? 'orca-terminal-host.exe' : 'orca-terminal-host'
@@ -217,6 +212,7 @@ export async function tryLaunchRustDaemon(
   if (
     process.platform === 'darwin' &&
     params.macosLoginSessionWatch &&
+    hasAppEnvironment() &&
     getAppEnvironment().isPackaged()
   ) {
     const launchdResult = await launchMacRustDaemonViaLaunchd({
