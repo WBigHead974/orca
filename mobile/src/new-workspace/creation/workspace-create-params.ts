@@ -10,6 +10,7 @@ import {
   getWorkspaceSourceName
 } from '../../../../src/shared/new-workspace/workspace-source'
 import { resolveWorkspaceCreateName } from '../../../../src/shared/workspace/naming/workspace-name'
+import { buildLinearLaunchContextBlock } from '../../../../src/shared/work-items/linear-launch-context'
 import type { WorkspaceAgentChoice } from './workspace-agent-selection'
 
 export type WorkspaceCreateHostedStartPoint = {
@@ -132,10 +133,15 @@ export function buildTaskWorkspaceCreateParams(args: {
     : workspaceName?.trim()
       ? { displayName: workspaceName, displayNameKind: 'user' as const }
       : {}
+  const linearContext =
+    item.provider === 'linear'
+      ? buildLinearLaunchContextBlock({ identifier: item.source.identifier, url: item.source.url })
+      : null
+  const startupDraft = linearContext ? `${linearContext}\n` : item.source.url
   const common = {
     setupDecision,
     activate: true,
-    ...(shouldLaunchAgent ? { startupDraft: item.source.url } : {}),
+    ...(shouldLaunchAgent ? { startupDraft } : {}),
     ...(createdWithAgent ? { createdWithAgent } : {}),
     ...(selectedBaseBranch ? { baseBranch: selectedBaseBranch } : {}),
     ...(compareBaseRef ? { compareBaseRef } : {}),
