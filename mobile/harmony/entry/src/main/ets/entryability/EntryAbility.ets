@@ -1,8 +1,17 @@
-import { UIAbility } from '@kit.AbilityKit'
+import { UIAbility, Want } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
+import { receiveAttentionWant } from '../attention/AttentionLaunch'
 
 export default class EntryAbility extends UIAbility {
+  onCreate(want: Want): void {
+    receiveAttentionWant(want)
+  }
+
+  onNewWant(want: Want): void {
+    receiveAttentionWant(want)
+  }
+
   onWindowStageCreate(stage: window.WindowStage): void {
     this.loadOrca(stage).catch(() => hilog.error(0x0000, 'Orca', 'Unable to load the Orca page'))
   }

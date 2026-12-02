@@ -1,0 +1,12 @@
+{
+  "string": [
+    { "name": "attention_widget_title", "value": "待你处理" },
+    { "name": "attention_widget_description", "value": "查看需要你处理的 Orca 会话。" },
+    { "name": "attention_widget_unknown", "value": "状态待更新" },
+    { "name": "attention_widget_unpaired", "value": "配对电脑" },
+    { "name": "attention_widget_running", "value": "%s 个运行中" },
+    { "name": "attention_widget_synced", "value": "同步于 %s" },
+    { "name": "attention_widget_all", "value": "查看全部" },
+    { "name": "attention_widget_row", "value": "待处理会话 %d" }
+  ]
+}
