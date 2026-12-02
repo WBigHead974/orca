@@ -1,3 +1,9 @@
 {
-  "color": [{ "name": "start_window_background", "value": "#111111" }]
+  "color": [
+    { "name": "start_window_background", "value": "#111111" },
+    { "name": "orca_card", "value": "#ffffff" },
+    { "name": "orca_card_foreground", "value": "#0a0a0a" },
+    { "name": "orca_muted_foreground", "value": "#696969" },
+    { "name": "orca_border", "value": "#e5e5e5" }
+  ]
 }

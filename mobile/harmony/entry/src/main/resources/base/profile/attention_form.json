@@ -1,0 +1,17 @@
+{
+  "forms": [
+    {
+      "name": "orca_attention",
+      "displayName": "$string:attention_widget_title",
+      "description": "$string:attention_widget_description",
+      "src": "./ets/attention/AttentionCard.ets",
+      "uiSyntax": "arkts",
+      "isDefault": true,
+      "isDynamic": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "2*2",
+      "supportDimensions": ["2*2", "2*4"]
+    }
+  ]
+}

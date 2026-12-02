@@ -61,12 +61,13 @@ const homeQueryOptions = <TData>(
   host: HomeHost
 ) => hostObserverOptions(query, host.client, host.hostId, HOST_LIST_TARGET, NO_HOST_LIST_INPUT)
 
-export function useMobileHomeData() {
+export function useMobileHomeData(keepAgentStatusLive = false) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [hostCatalog, setHostCatalog] = useState<HostCatalogEntry[]>([])
   // Until the catalog read lands, an empty list says nothing; a paired user must not see first-run.
   const [hostCatalogLoaded, setHostCatalogLoaded] = useState(false)
+  const [hostCatalogKnown, setHostCatalogKnown] = useState(false)
   const onboardingCheckedRef = useRef(false)
   // Drives the agent clock and Home's reads; Home stays mounted under other screens.
   const [homeFocused, setHomeFocused] = useState(false)
@@ -121,11 +122,11 @@ export function useMobileHomeData() {
     },
     [homeHosts, isLive]
   )
-  // A hidden Home reads nothing; coming back reads what went stale meanwhile.
+  // The HarmonyOS widget uses Home's agent feed while other app screens cover Home.
   const worktreeInfo = useQueries({
     queries: countsQueries,
     combine: combineCounts,
-    subscribed: homeFocused
+    subscribed: homeFocused || keepAgentStatusLive
   })
   const statsQueries = useMemo(
     () => homeHosts.map((host) => homeQueryOptions(homeStatsQuery, host)),
@@ -192,6 +193,7 @@ export function useMobileHomeData() {
             return
           }
           setHostCatalogLoaded(true)
+          setHostCatalogKnown(catalog !== null)
           if (!catalog) {
             return
           }
@@ -216,7 +218,7 @@ export function useMobileHomeData() {
   const sortedHosts = useMemo(() => sortHostsByLastConnected(hosts), [hosts])
   const sortedHostCatalog = useMemo(() => sortHostsByLastConnected(hostCatalog), [hostCatalog])
   // One clock for every agent count, so Feed, the Agents badge and each desktop agree.
-  const now = useNow(30_000, homeFocused)
+  const now = useNow(30_000, homeFocused || keepAgentStatusLive)
   // A write's read is fresh, not one already out: that one may predate the write it must carry. The cached
   // rows stay its delta base, so the desktop answers with only what changed. Pull to refresh joins a read
   // already out instead, so it never cancels the one a write awaits.
@@ -303,6 +305,7 @@ export function useMobileHomeData() {
     agentsNeedingYou,
     connectedHosts,
     hostCatalog,
+    hostCatalogKnown,
     hostCatalogLoaded,
     hostConnections,
     hostsConnecting,

@@ -19,6 +19,16 @@
         skills: [{ entities: ['entity.system.home'], actions: ['action.system.home'] }]
       }
     ],
+    extensionAbilities: [
+      {
+        name: 'AttentionFormAbility',
+        srcEntry: './ets/attention/AttentionFormAbility.ets',
+        type: 'form',
+        label: '$string:attention_widget_title',
+        description: '$string:attention_widget_description',
+        metadata: [{ name: 'ohos.extension.form', resource: '$profile:attention_form' }]
+      }
+    ],
     requestPermissions: [{ name: 'ohos.permission.INTERNET' }, { name: 'ohos.permission.VIBRATE' }]
   }
 }

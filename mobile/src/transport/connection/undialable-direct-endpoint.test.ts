@@ -4,6 +4,7 @@ import { skipsDirectEndpoint } from './undialable-direct-endpoint'
 
 it('never dials the phone itself for a Relay code without a direct host address', () => {
   const relay: NonNullable<HostProfile['relay']> = {
+    v: 1,
     directorUrl: 'https://relay.example.com',
     cellUrl: 'https://cell.example.com',
     relayHostId: 'abcdefghijklmnop',
