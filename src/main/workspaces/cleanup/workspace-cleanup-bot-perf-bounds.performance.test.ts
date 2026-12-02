@@ -64,7 +64,7 @@ afterEach(() => {
 })
 
 describe('bot worktree cleanup SQLite and automation-index N/10N bounds', () => {
-  it('keeps SQLite usage-limit queries O(1) indexed without temp B-tree or scans across N=1k and 10N=10k rows', () => {
+  describe('SQLite usage-limit reads', () => {
     const runScenario = (opts: {
       commandTurnCount: number
       precedingHistoryCount?: number
@@ -347,64 +347,68 @@ describe('bot worktree cleanup SQLite and automation-index N/10N bounds', () => 
       }
     }
 
-    // 1. Small chain still resolves exact chain=1.
-    const small = runScenario({ commandTurnCount: 2 })
-    expect(small.result.bounded).toBe(false)
-    expect(small.result.cut).toMatchObject({
-      turnItemId: small.contTurnItemId,
-      chain: 1,
-      resetsAt: NOW + 180_000
-    })
-    assertEveryPlanIndexedAndBounded(small.executedPlans, true)
+    it('keeps queries O(1) indexed without temp B-tree or scans across N=1k and 10N=10k rows', () => {
+      // Small chain still resolves exact chain=1.
+      const small = runScenario({ commandTurnCount: 2 })
+      expect(small.result.bounded).toBe(false)
+      expect(small.result.cut).toMatchObject({
+        turnItemId: small.contTurnItemId,
+        chain: 1,
+        resetsAt: NOW + 180_000
+      })
+      assertEveryPlanIndexedAndBounded(small.executedPlans, true)
 
-    // 2. N=1,000 vs 10N=10,000 unrelated statuses, preceding rows, subagent turns, and unknown sends:
-    //    exact chain=1 resolved with IDENTICAL constant SQLite rows/statements and zero scans or temp B-trees.
-    const heavyN = runScenario({
-      commandTurnCount: 0,
-      precedingHistoryCount: 1_000,
-      prevExtraStatuses: 1_000,
-      contExtraStatuses: 1_000,
-      subagentTurnCount: 500,
-      unknownSubmissions: 500
+      // N=1,000 vs 10N=10,000 unrelated statuses, preceding rows, subagent turns, and unknown sends:
+      //    exact chain=1 resolved with IDENTICAL constant SQLite rows/statements and zero scans or temp B-trees.
+      const heavyN = runScenario({
+        commandTurnCount: 0,
+        precedingHistoryCount: 1_000,
+        prevExtraStatuses: 1_000,
+        contExtraStatuses: 1_000,
+        subagentTurnCount: 500,
+        unknownSubmissions: 500
+      })
+      const heavy10N = runScenario({
+        commandTurnCount: 0,
+        precedingHistoryCount: 10_000,
+        prevExtraStatuses: 10_000,
+        contExtraStatuses: 10_000,
+        subagentTurnCount: 5_000,
+        unknownSubmissions: 5_000
+      })
+      expect(heavyN.result.bounded).toBe(false)
+      expect(heavyN.result.cut).toMatchObject({
+        turnItemId: heavyN.contTurnItemId,
+        chain: 1,
+        resetsAt: NOW + 180_000
+      })
+      expect(heavy10N.result.bounded).toBe(false)
+      expect(heavy10N.result.cut).toMatchObject({
+        turnItemId: heavy10N.contTurnItemId,
+        chain: 1,
+        resetsAt: NOW + 180_000
+      })
+      assertEveryPlanIndexedAndBounded(heavyN.executedPlans, true)
+      assertEveryPlanIndexedAndBounded(heavy10N.executedPlans, true)
+      expect(heavy10N.rows).toBe(heavyN.rows)
+      expect(heavy10N.executedPlans.length).toBe(heavyN.executedPlans.length)
+      expect(heavyN.rows).toBeLessThanOrEqual(32)
     })
-    const heavy10N = runScenario({
-      commandTurnCount: 0,
-      precedingHistoryCount: 10_000,
-      prevExtraStatuses: 10_000,
-      contExtraStatuses: 10_000,
-      subagentTurnCount: 5_000,
-      unknownSubmissions: 5_000
-    })
-    expect(heavyN.result.bounded).toBe(false)
-    expect(heavyN.result.cut).toMatchObject({
-      turnItemId: heavyN.contTurnItemId,
-      chain: 1,
-      resetsAt: NOW + 180_000
-    })
-    expect(heavy10N.result.bounded).toBe(false)
-    expect(heavy10N.result.cut).toMatchObject({
-      turnItemId: heavy10N.contTurnItemId,
-      chain: 1,
-      resetsAt: NOW + 180_000
-    })
-    assertEveryPlanIndexedAndBounded(heavyN.executedPlans, true)
-    assertEveryPlanIndexedAndBounded(heavy10N.executedPlans, true)
-    expect(heavy10N.rows).toBe(heavyN.rows)
-    expect(heavy10N.executedPlans.length).toBe(heavyN.executedPlans.length)
-    expect(heavyN.rows).toBeLessThanOrEqual(32)
 
-    // 3. N=250 vs 10N=2,500 command turns between usage-limit turns hit the shared row budget fail-closed.
-    const cmdN = runScenario({ commandTurnCount: 250 })
-    const cmd10N = runScenario({ commandTurnCount: 2_500 })
-    expect(cmdN.result).toEqual({ bounded: true, cut: null })
-    expect(cmd10N.result).toEqual({ bounded: true, cut: null })
-    assertEveryPlanIndexedAndBounded(cmdN.executedPlans, false)
-    assertEveryPlanIndexedAndBounded(cmd10N.executedPlans, false)
-    expect(cmd10N.rows).toBe(cmdN.rows)
-    expect(cmdN.rows).toBeLessThanOrEqual(200)
-    expect(cmd10N.decodedBytes).toBeLessThanOrEqual(cmdN.decodedBytes + 2_048)
+    it('hits the row budget and fails closed across N=250 and 10N=2,500 command turns', () => {
+      const cmdN = runScenario({ commandTurnCount: 250 })
+      const cmd10N = runScenario({ commandTurnCount: 2_500 })
+      expect(cmdN.result).toEqual({ bounded: true, cut: null })
+      expect(cmd10N.result).toEqual({ bounded: true, cut: null })
+      assertEveryPlanIndexedAndBounded(cmdN.executedPlans, false)
+      assertEveryPlanIndexedAndBounded(cmd10N.executedPlans, false)
+      expect(cmd10N.rows).toBe(cmdN.rows)
+      expect(cmdN.rows).toBeLessThanOrEqual(200)
+      expect(cmd10N.decodedBytes).toBeLessThanOrEqual(cmdN.decodedBytes + 2_048)
+    })
+  })
 
-    // 4. Verify exact SQLite VM-step constancy at N=1,000 vs 10N=10,000 via sqlite3 `.stats vmstep` on real migrated schema.
+  it('keeps SQLite VM steps constant across N=1,000 and 10N=10,000 rows', () => {
     if (spawnSync('sqlite3', ['--version'], { stdio: 'ignore' }).status === 0) {
       const measureVmSteps = (n: number): number[] => {
         const dir = mkdtempSync(join(tmpdir(), 'orca-ul-vmstep-'))

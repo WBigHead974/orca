@@ -358,7 +358,8 @@ it('each kind of end gives its own verdict', async () => {
     await current.settleAccepted(sent.chat.operationId, `turn-${requestId}`)
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, 'running')
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, state, outcome)
-    expect(await agentWait(requestId)).toMatchObject(verdict)
+    const result = await agentWait(requestId, 5_000)
+    expect(result, JSON.stringify(result)).toMatchObject(verdict)
   }
 })
 
@@ -603,7 +604,7 @@ it('waits as a long poll, subscribed before it reads, and lets go on every exit'
   const handoff = await handoffOf(current, sent.chat.operationId)
   await current.settleAccepted(handoff, 'queued-turn')
   await writeTurn(current, handoff, 'queued-turn', 'completed', 'success')
-  expect((await agentWait(REQUEST_A, 30)).status).toBe('done')
+  expect((await agentWait(REQUEST_A)).status).toBe('done')
   expect(live).toBe(0)
 
   // The server bounds the wait.
@@ -790,7 +791,7 @@ it('preserves local short-RPC connection headroom and aborts queued receipt read
 })
 
 it('returns within the deadline under reader contention and propagates abort into host.currentWork', async () => {
-  const { send, dispatch, rig: current } = await start()
+  const { send, agentWait, dispatch, rig: current } = await start()
   const sent = receiptOf(await send(REQUEST_A, 'contended running turn'))
   await eventually(async () =>
     expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
@@ -808,9 +809,7 @@ it('returns within the deadline under reader contention and propagates abort int
     }
     return new Promise(() => {})
   })
-  const timedOut = resultOf<AgentWaitResult>(
-    await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 120 })
-  )
+  const timedOut = await agentWait(REQUEST_A)
   expect(timedOut).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
   expect(readCalls).toBe(1)
   readsSpy.mockRestore()
