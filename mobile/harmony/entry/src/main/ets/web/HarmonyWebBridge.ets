@@ -12,7 +12,7 @@ import {
 import { scanPairingCode } from './PairingScanner'
 import { requestRelayDirector } from './RelayDirector'
 import { listenForAttentionLaunch, takeAttentionLaunch } from '../attention/AttentionLaunch'
-import { attentionWidgetIds, syncAttentionWidgets } from '../attention/AttentionWidgetStore'
+import { attentionWidgetIds, refreshAttentionWidgets, writeAttentionWidget } from '../attention/AttentionWidgetStore'
 
 type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
@@ -211,14 +211,13 @@ export class HarmonyWebBridge {
   }
 
   syncAttentionWidget(id: number, payload: string): void {
-    const document = this.document
-    this.attentionWork = this.attentionWork.then(() => {
-      if (document === this.document) {
-        return this.runNativeRequest(id, 'syncAttentionWidget', async () => {
-          await syncAttentionWidgets(this.context().filesDir, payload)
-          return undefined
-        })
-      }
+    this.runNativeRequest(id, 'syncAttentionWidget', async () => {
+      const filesDir = this.context().filesDir
+      // A form refresh may be pending when the user revokes name visibility.
+      writeAttentionWidget(filesDir, payload)
+      const refresh = this.attentionWork.then(() => refreshAttentionWidgets(filesDir))
+      this.attentionWork = refresh.catch(() => {})
+      await refresh
       return undefined
     }).catch(() => {})
   }
