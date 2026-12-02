@@ -76,6 +76,8 @@ export function readJournalFindTexts(
     `SELECT payload_json, revision FROM journal_items WHERE session_id=? AND epoch=? AND item_id=? AND ${SEARCHABLE}`
   )
   const texts: JournalFindTextsResult['texts'] = []
+  let previousSource: string | null = null
+  let foldedText = ''
   for (const itemId of itemIds.slice(0, JOURNAL_FIND_TEXTS_PAGE)) {
     const row = payload.get(...prefix, itemId)
     if (!row) {
@@ -85,11 +87,15 @@ export function readJournalFindTexts(
     const item = JSON.parse(String(row.payload_json)) as AgentJournalRenderItem
     const message = projectStructuredItemToNativeChat(hydrateJournalTextTail(db, prefix, item))
     const source = message && nativeChatFindSource(message)
-    // Folded once here, so main counts with plain index scans and no per-match allocation.
+    // Repeated chat messages can share the last parsed and folded text without growing a cache.
+    if (source !== previousSource) {
+      previousSource = source
+      foldedText = source ? buildLocaleLowercaseIndex(nativeChatFindText(source), false).text : ''
+    }
     texts.push({
       itemId,
       revision: Number(row.revision),
-      text: source ? buildLocaleLowercaseIndex(nativeChatFindText(source), false).text : ''
+      text: foldedText
     })
   }
   return { kind: 'find-texts', epoch, texts }
