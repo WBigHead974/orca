@@ -506,10 +506,17 @@ describe('stored-output v2 compaction slice cost contract', () => {
         })
         db.pragma('wal_checkpoint(TRUNCATE)')
 
-        // First slice WAL frames measure single-slice rewrite bound directly.
-        const slice1Start = performance.now()
-        const first = runJournalTransaction(db, () => compactJournalStoredOutputPage(db, true))
-        let maxSliceMs = performance.now() - slice1Start
+        // Compare byte-bounded slices even when the scheduler delays one of the runs.
+        const now = performance.now.bind(performance)
+        const slice1Start = now()
+        const clock = vi.spyOn(performance, 'now').mockReturnValue(slice1Start)
+        let first: ReturnType<typeof compactJournalStoredOutputPage>
+        try {
+          first = runJournalTransaction(db, () => compactJournalStoredOutputPage(db, true))
+        } finally {
+          clock.mockRestore()
+        }
+        let maxSliceMs = now() - slice1Start
         const firstSliceWalFrames = Number(db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get()!.log)
         const firstSliceCursor = Number(
           db

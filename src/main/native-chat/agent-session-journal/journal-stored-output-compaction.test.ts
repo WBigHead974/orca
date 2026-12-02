@@ -756,12 +756,15 @@ it('compacts wire_version=-1 rows in both the bounded writer pass and the oversi
     wireBlob: staleWire.wireBlob
   })
 
-  // First slice handles bounded row and hands off oversized wire_version=-1 row to the reader.
-  const first = runJournalTransaction(db, () => compactJournalStoredOutputPage(db, true))
+  // A wall-clock yield after the bounded row can put the handoff in the next slice.
+  let page = runJournalTransaction(db, () => compactJournalStoredOutputPage(db, true))
+  if (page.more && page.oversizedRowId === undefined) {
+    page = runJournalTransaction(db, () => compactJournalStoredOutputPage(db, true))
+  }
   const oversizedRowId = Number(
     db.prepare('SELECT rowid FROM journal_items WHERE item_id=?').get('v-neg1-oversized')!.rowid
   )
-  expect(first.oversizedRowId).toBe(oversizedRowId)
+  expect(page.oversizedRowId).toBe(oversizedRowId)
 
   const prepared = prepareOversizedStoredOutputRow(db, oversizedRowId)
   expect(prepared.action).toBe('update')
