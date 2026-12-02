@@ -70,16 +70,16 @@ struct AttentionCard {
   }
 
   @Builder
-  private Session(index: number, target: string, title: string, workspace: string) {
+  private Session(index: number) {
     Row({ space: 8 }) {
-      Text(title || $r('app.string.attention_widget_row', index))
+      Text((index === 1 ? this.firstTitle : this.secondTitle) || $r('app.string.attention_widget_row', index))
         .fontSize(14)
         .fontColor($r('app.color.orca_card_foreground'))
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
-      if (workspace) {
-        Text(workspace)
+      if (index === 1 ? this.firstWorkspace : this.secondWorkspace) {
+        Text(index === 1 ? this.firstWorkspace : this.secondWorkspace)
           .fontSize(12)
           .fontColor($r('app.color.orca_muted_foreground'))
           .constraintSize({ maxWidth: '42%' })
@@ -92,7 +92,10 @@ struct AttentionCard {
     .width('100%')
     .border({ width: { top: 1 }, color: $r('app.color.orca_border') })
     .accessibilityGroup(true)
-    .onClick(() => this.open(this.isFresh(Date.now()) ? target : ATTENTION_HOME_TARGET))
+    .onClick(() => {
+      const target = index === 1 ? this.firstTarget : this.secondTarget
+      this.open(this.isFresh(Date.now()) && target ? target : ATTENTION_HOME_TARGET)
+    })
   }
 
   build() {
@@ -120,9 +123,9 @@ struct AttentionCard {
           .height(32)
           .onClick(() => this.open(ATTENTION_HOME_TARGET))
           if (this.isFresh(this.now) && this.firstTarget) {
-            this.Session(1, this.firstTarget, this.firstTitle, this.firstWorkspace)
+            this.Session(1)
             if (this.secondTarget) {
-              this.Session(2, this.secondTarget, this.secondTitle, this.secondWorkspace)
+              this.Session(2)
             }
             Text($r('app.string.attention_widget_synced', this.lastSyncTime()))
               .fontSize(11)

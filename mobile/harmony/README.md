@@ -50,6 +50,8 @@ Orca uses `FormExtensionAbility`, `formProvider.updateForm`, and `postCardAction
 5. Check an unpaired test installation, disconnect one host while Orca is open, and force stop Orca with a fresh snapshot. Verify that disconnected and expired counts are hidden, including after leaving and reentering the card's host screen. Reopen Orca and verify that a successful read updates the card.
 6. Remove both instances and re-add a card. Verify that the new instance updates. Check the provider, installed sizes, rendering, and system refresh management with `hdc shell 'hidumper -s FormMgr -a "-n dev.orca.app"'`.
 
+On a BRA-AL00 running HarmonyOS 7.0.0.111 (API 26), the system picker offered and rendered the 2×2 card on the desktop and the 2×4 card on the negative screen. Both opened the list. Two waiting sessions from a test host opened their respective tabs, including on a cold launch. The wide card showed generic labels with names off and workspace and session names with names on. Stopping the test host fell back to the list from a cached row and cleared its cached counts. After the host came back, reentering the negative screen showed the refreshed rows. An API 12 phone or tablet, a clean unpaired install, large system text, and both color modes remain useful device coverage.
+
 ## Verify on a device
 
 Run `pnpm build:harmony-web` and `timeout 900 pnpm check:changed` from the repository root. To run only the HarmonyOS regression tests while iterating, use the mobile test command.
