@@ -571,33 +571,57 @@ it('waits as a long poll, subscribed before it reads, and lets go on every exit'
     }
   })
   const reads = current.host.journalReads
+  let firstRead = Promise.withResolvers<void>()
   const journalReads = vi.spyOn(current.host, 'journalReads').mockImplementation(async (id) => {
     order.push('read')
-    return reads(id)
+    const observed = firstRead
+    const journal = await reads(id)
+    return {
+      ...journal,
+      operationWindow: async (anchors, options) => {
+        const window = await journal.operationWindow(anchors, options)
+        observed.resolve()
+        return window
+      }
+    }
   })
+  const waitForFirstRead = (waiting: Promise<AgentWaitResult>) =>
+    Promise.race([
+      firstRead.promise,
+      waiting.then((verdict) => {
+        throw new Error(`wait exited before reading the queued send: ${JSON.stringify(verdict)}`)
+      })
+    ])
 
-  // Timeout.
-  expect((await agentWait(REQUEST_A, 30)).status).toBe('timed_out')
-  expect(order[0]).toBe('subscribe')
-  expect(live).toBe(0)
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  try {
+    const waiting = agentWait(REQUEST_A, 30)
+    await waitForFirstRead(waiting)
+    await vi.advanceTimersByTimeAsync(30)
+    expect(await waiting).toMatchObject({ status: 'timed_out', stage: 'queued' })
+    expect(order[0]).toBe('subscribe')
+    expect(live).toBe(0)
 
-  // Abort: the client went away.
-  const controller = new AbortController()
-  const aborted = dispatch(
-    'agent.wait',
-    { requestId: REQUEST_A, timeoutMs: 60_000 },
-    {},
-    { signal: controller.signal }
-  )
-  await vi.waitFor(() => expect(live).toBe(2))
-  controller.abort()
-  expect(resultOf<AgentWaitResult>(await aborted).status).toBe('timed_out')
-  expect(live).toBe(0)
+    firstRead = Promise.withResolvers<void>()
+    const controller = new AbortController()
+    const aborted = dispatch(
+      'agent.wait',
+      { requestId: REQUEST_A, timeoutMs: 60_000 },
+      {},
+      { signal: controller.signal }
+    ).then(resultOf<AgentWaitResult>)
+    await waitForFirstRead(aborted)
+    expect(live).toBe(2)
+    controller.abort()
+    expect((await aborted).status).toBe('timed_out')
+    expect(live).toBe(0)
 
-  // Error: the journal can't be read.
-  journalReads.mockRejectedValueOnce(new Error('journal unreadable'))
-  expect(await agentWait(REQUEST_A, 30)).toMatchObject({ status: 'unproven', reason: 'unread' })
-  expect(live).toBe(0)
+    journalReads.mockRejectedValueOnce(new Error('journal unreadable'))
+    expect(await agentWait(REQUEST_A, 30)).toMatchObject({ status: 'unproven', reason: 'unread' })
+    expect(live).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 
   // Done.
   await writeTurn(current, person, 'person-turn', 'completed', 'success')
