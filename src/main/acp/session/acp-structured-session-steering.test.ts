@@ -352,9 +352,17 @@ describe('ACP orchestration mail steering', () => {
     const draft = await chat.mail()
     expect(await chat.rig.sendNow(draft)).toMatchObject({ ok: true })
     await chat.request(CANCEL)
+    const stopCancel = Promise.withResolvers<void>()
+    chat.agent.on(CANCEL, () => stopCancel.resolve())
     const stopped = chat.rig.stop()
-    // Stop's own cancel: the agent answers the prompt only after it.
-    await chat.request(CANCEL, 1)
+    // Stop's own cancel follows durable acceptance. Reply only after the agent receives it.
+    await Promise.race([
+      stopCancel.promise,
+      stopped.then(() => {
+        throw new Error('Stop finished before sending its own cancel')
+      })
+    ])
+    expect(chat.methods()).toEqual([PROMPT, CANCEL, CANCEL])
     chat.agent.reply(chat.first, { stopReason: 'cancelled' })
     expect(await stopped).toMatchObject({ ok: true })
     const [turn] = await chat.endedTurns(1)
