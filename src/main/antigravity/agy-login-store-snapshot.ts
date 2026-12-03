@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getAntigravityWindowsHome } from './native-windows-credentials'
@@ -112,11 +111,6 @@ export async function readAgyLoginStoreSnapshot(
     }
   }
   const path = join(store.dir, store.file)
-  const file = await stat(path).catch(() => null)
-  if (!file) {
-    return { contents: 'none', grantId: null, readable: true, uncertain: false }
-  }
-  const contents = `${file.ino}:${file.size}:${file.mtimeMs}`
   let raw: string | null
   try {
     raw = await readAntigravityCredentialFile(path)
@@ -127,9 +121,15 @@ export async function readAgyLoginStoreSnapshot(
     return { contents: 'none', grantId: null, readable: true, uncertain: false }
   }
   const grantId = fileStoreGrantId(raw)
+  // Same-length overwrites can keep the same mtime on filesystems with coarse timestamps.
   return grantId === null
     ? { contents: 'unreadable', grantId: null, readable: false, uncertain: false }
-    : { contents, grantId, readable: true, uncertain: false }
+    : {
+        contents: createHash('sha256').update(raw).digest('hex'),
+        grantId,
+        readable: true,
+        uncertain: false
+      }
 }
 
 /** Resolves the effective store snapshot for direct-login attribution from `snapshots`: on macOS

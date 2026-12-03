@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -454,10 +454,12 @@ it('does not bump directLoginRevision for external writes while an Orca saved ac
     accounts: [{ id: 'saved-1', email: 'saved@example.com' }]
   })
   const tokenPath = join(tempHome, '.gemini', 'antigravity-cli', 'antigravity-oauth-token')
+  const tokenTime = new Date(FIXED_NOW)
   await writePrivateToken(
     tokenPath,
     tokenPayload({ accessToken: 'tok-1', refreshToken: 'ref-a', subject: 'acct-a' })
   )
+  await utimes(tokenPath, tokenTime, tokenTime)
 
   const revisions: number[] = []
   const follow = followAgyLoginChanges((rev) => revisions.push(rev))
@@ -467,6 +469,8 @@ it('does not bump directLoginRevision for external writes while an Orca saved ac
       tokenPath,
       tokenPayload({ accessToken: 'tok-2', refreshToken: 'ref-b', subject: 'acct-b' })
     )
+    // A same-length overwrite can leave all of the observed file metadata unchanged.
+    await utimes(tokenPath, tokenTime, tokenTime)
     await vi.waitFor(() => expect(revisions.length).toBeGreaterThanOrEqual(1), { timeout: 3_000 })
     expect(agyDirectLoginRevision()).toBe(0)
   } finally {
