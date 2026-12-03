@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/harmony-icon.png" />
+    <link rel="preload" as="image" href="/harmony-icon.png" />
     <link rel="stylesheet" href="/harmony.css" />
     <title>Orca</title>
     <script type="module" src="/harmony.js"></script>
   </head>
   <body>
     <div id="root"></div>
-    <main id="startup" class="shell-screen">
+    <main id="startup" class="shell-screen" data-splash>
+      <img class="startup-logo" src="/harmony-icon.png" alt="" />
       <section class="surface">
         <p id="startup-status" role="status">Loading…</p>
         <button id="startup-retry" class="secondary" type="button" hidden>Retry</button>

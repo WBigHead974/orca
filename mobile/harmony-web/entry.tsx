@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import BrowserSettingsScreen from '../app/browser-settings'
 import EditHostScreen from '../app/h/[hostId]/edit'
@@ -95,6 +95,10 @@ function shellRouteScreen(entry: HarmonyRouteEntry) {
 }
 
 function HarmonyApp() {
+  useLayoutEffect(() => {
+    startup.inert = true
+    startup.dataset.ready = ''
+  }, [])
   const { stack, current } = useSyncExternalStore(router.subscribe, router.getSnapshot)
   const attention = stack[0].href === ATTENTION_HOME
   const overlay = current.kind === 'overlay' || isHarmonyWorkspaceOverlay(current)
@@ -166,12 +170,13 @@ async function boot(): Promise<void> {
   retry.hidden = true
   clearLegacy.hidden = true
   startupStatus.textContent = translate('harmony.startup.loading', 'Loading…')
-  await Promise.all([startMobileAppearance(), startMobileUiLanguage()])
-  startupStatus.textContent = translate('harmony.startup.loading', 'Loading…')
   try {
+    await Promise.all([startMobileAppearance(), startMobileUiLanguage()])
+    startupStatus.textContent = translate('harmony.startup.loading', 'Loading…')
     await restoreHarmonyCatalog()
     await reloadNativeChatTextSettings()
   } catch (cause) {
+    delete startup.dataset.splash
     startupStatus.textContent = harmonyConnectionErrorMessage(cause)
     retry.textContent = translate('common.retry', 'Retry')
     retry.hidden = false
@@ -180,7 +185,6 @@ async function boot(): Promise<void> {
     return
   }
   root.render(<HarmonyApp />)
-  startup.hidden = true
 }
 
 async function recoverLegacyPairing(): Promise<void> {
