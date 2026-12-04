@@ -531,9 +531,16 @@ it.runIf(exchangeSupported)(
         details: 'Individual quota reached. Resets in 1m.'
       })
       const { journal } = await host.conversation(HOST_TEST_SESSION)
-      await vi.waitFor(async () =>
-        expect(await journal.reads.usageLimitCut()).toMatchObject({ chain: 0 })
-      )
+      await vi.waitFor(async () => {
+        const cut = await journal.reads.usageLimitCut()
+        expect(cut).toMatchObject({ chain: 0 })
+        if (cut?.fence === undefined) {
+          throw new Error('Expected the usage-limit cut to carry its launch fence')
+        }
+        expect(adapter.agyQuotaLaunch(HOST_TEST_SESSION, cut.fence, cut.turnItemId)).toMatchObject({
+          modelId: MODEL
+        })
+      })
       await host.usageLimitContinue.tick()
       expect(await accounts.native()).toBe(DESTINATION)
       expect(accounts.moves).toEqual(['b'])
