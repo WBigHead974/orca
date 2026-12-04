@@ -10,28 +10,41 @@ import type { HostProfile } from '../host-catalog/host-profile'
 // Keep picker and loading drawer in the overlay’s window so the load can start as selection leaves.
 export function NewWorkspaceHostPicker({
   hostIds,
-  onPick
+  onPick,
+  selectOnlyHost = false,
+  onUnavailable
 }: {
-  hostIds: readonly string[]
+  hostIds?: readonly string[]
   onPick: (hostId: string) => void
+  selectOnlyHost?: boolean
+  onUnavailable?: (reason: 'empty' | 'failed') => void
 }) {
   const t = useMobileTranslation()
   const router = useRouter()
   const hosts = useOfferedHosts(hostIds)
   const [open, setOpen] = useState(true)
   const pickedRef = useRef(false)
-  // Exit if no usable desktop remains; otherwise an invisible overlay would block Home.
-  const nothingToPick = hosts !== null && hosts.length === 0
   useEffect(() => {
-    if (nothingToPick) {
-      router.back()
+    if (hosts === null || pickedRef.current) {
+      return
     }
-  }, [nothingToPick, router])
+    if (hosts === 'failed' || hosts.length === 0) {
+      if (onUnavailable) {
+        onUnavailable(hosts === 'failed' ? 'failed' : 'empty')
+      } else {
+        router.back()
+      }
+    } else if (selectOnlyHost && hosts.length === 1) {
+      pickedRef.current = true
+      onPick(hosts[0].id)
+    }
+  }, [hosts, onPick, onUnavailable, router, selectOnlyHost])
+  const choices = Array.isArray(hosts) ? hosts : []
   return (
     <PickerModal
       title={t('newWorkspace.hostPicker.newWorkspaceOn', 'New workspace on')}
-      visible={hosts !== null && !nothingToPick && open}
-      options={hostPickerOptions(hosts ?? [])}
+      visible={open && choices.length > (selectOnlyHost ? 1 : 0)}
+      options={hostPickerOptions(choices)}
       selected=""
       onSelect={(hostId) => {
         pickedRef.current = true
@@ -47,20 +60,21 @@ export function NewWorkspaceHostPicker({
   )
 }
 
-// Preserve offered order; null is loading and empty is unreadable/unavailable.
-function useOfferedHosts(hostIds: readonly string[]): HostProfile[] | null {
-  const [hosts, setHosts] = useState<HostProfile[] | null>(null)
-  const key = hostIds.join(',')
+function useOfferedHosts(hostIds: readonly string[] | undefined): HostProfile[] | 'failed' | null {
+  const [hosts, setHosts] = useState<HostProfile[] | 'failed' | null>(null)
+  const key = hostIds?.join(',')
   useEffect(() => {
     let live = true
     void loadHostCatalog()
       .then((catalog) => {
-        const profiles = new Map(
-          selectConnectableHostProfiles(catalog).map((host) => [host.id, host] as const)
-        )
-        return key.split(',').flatMap((hostId) => profiles.get(hostId) ?? [])
+        const profiles = selectConnectableHostProfiles(catalog)
+        if (key === undefined) {
+          return profiles
+        }
+        const byId = new Map(profiles.map((host) => [host.id, host] as const))
+        return [...new Set(key.split(','))].flatMap((hostId) => byId.get(hostId) ?? [])
       })
-      .catch(() => [])
+      .catch(() => 'failed' as const)
       .then((offered) => {
         if (live) {
           setHosts(offered)

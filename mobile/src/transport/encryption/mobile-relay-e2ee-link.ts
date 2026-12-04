@@ -16,8 +16,9 @@ import {
   type MobileE2EEV2AuthCredential
 } from './mobile-e2ee-v2-physical-channel'
 import { encodeBase64Url } from './mobile-session-id-encoding'
-import { receiveBinaryAsBase64, websocketPayloadToUint8 } from './websocket-payload-bytes'
+import { websocketPayloadToUint8 } from './websocket-payload-bytes'
 import { relayConnectWebSocketUrl } from '../relay/mobile-relay-connect-url'
+import { openRelaySocket } from '../relay/relay-network'
 
 // Native WebSockets normally emit close immediately after error or a relay-hello
 // refusal; bound the missing-close case so recovery is never left pending.
@@ -78,9 +79,7 @@ export class MobileRelayE2eeLink {
       )
     }
     const url = relayConnectWebSocketUrl(options.endpoint.cellUrl, options.endpoint.relayHostId)
-    this.socket = options.createSocket
-      ? options.createSocket(url, upgradeHeaders)
-      : receiveBinaryAsBase64(createNativeRelayWebSocket(url, upgradeHeaders))
+    this.socket = (options.createSocket ?? openRelaySocket)(url, upgradeHeaders)
     // Overlap Curve25519 ECDH with the OS TCP/TLS handshake so acceptReady() only runs HKDF.
     queueMicrotask(() => {
       if (!this.closed) {
@@ -252,15 +251,6 @@ export class MobileRelayE2eeLink {
     this.options.onError(error)
     this.socket.close()
   }
-}
-
-function createNativeRelayWebSocket(url: string, headers: Record<string, string>): WebSocket {
-  if (typeof navigator === 'undefined' || navigator.product !== 'ReactNative') {
-    return new WebSocket(url)
-  }
-  // React Native's WebSocket constructor accepts a 3rd `{ headers }` option on iOS/Android.
-  const socket: unknown = Reflect.construct(WebSocket, [url, undefined, { headers }])
-  return socket instanceof WebSocket ? socket : new WebSocket(url)
 }
 
 function asError(error: unknown): Error {

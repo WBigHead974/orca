@@ -33,7 +33,7 @@ export function terminalFontPreviewLook(
 const theme = DEFAULT_TERMINAL_THEME
 
 // A Claude Code turn: prompt, tool rows, a rule and the input box, so weight and spacing show on real shapes.
-const SAMPLE_LINES = [
+export const TERMINAL_FONT_PREVIEW_SAMPLE = [
   '<i class="g">➜</i> <i class="b">~/orca</i> <i class="m">main</i> <i class="d">❯</i> claude',
   '<b class="y">✻</b> <b>Claude Code</b>  <i class="d">~/orca/mobile</i>',
   '',
@@ -43,7 +43,14 @@ const SAMPLE_LINES = [
   '<i class="d">────────────────────────────────────────────────────────────</i>',
   '<i class="d">❯</i> fix the flaky resume test<i class="cur"> </i>',
   '<i class="d">  ⏵⏵ accept edits on · 12% context left</i>'
-]
+].join('\n')
+
+export const TERMINAL_FONT_PREVIEW_CSS = `
+.orca-terminal-font-preview{margin:0;padding:10px 12px;color:${theme.foreground};white-space:pre;font-family:var(--f);font-size:var(--s);font-weight:var(--w);-webkit-text-size-adjust:100%}
+.orca-terminal-font-preview b{font-weight:var(--bw)}.orca-terminal-font-preview i{font-style:normal}
+.orca-terminal-font-preview .g{color:${theme.green}}.orca-terminal-font-preview .b{color:${theme.blue}}.orca-terminal-font-preview .m{color:${theme.magenta}}.orca-terminal-font-preview .y{color:${theme.yellow}}.orca-terminal-font-preview .r{color:${theme.red}}.orca-terminal-font-preview .d{color:${theme.brightBlack}}
+.orca-terminal-font-preview .cur{background:${theme.cursor}}
+`
 
 // Sizes cells the way xterm does: canvas metrics for 'W', floored to device pixels, height times the line spacing.
 const SCRIPT = `
@@ -82,13 +89,10 @@ export function terminalFontPreviewHtml(font: TerminalFontId, look: TerminalFont
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>${terminalBundledFontCss(font) ?? ''}</style>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:${theme.background};-webkit-text-size-adjust:100%}
-pre{margin:0;padding:10px 12px;color:${theme.foreground};white-space:pre;font-family:var(--f);font-size:var(--s);font-weight:var(--w)}
-b{font-weight:var(--bw)}i{font-style:normal}
-.g{color:${theme.green}}.b{color:${theme.blue}}.m{color:${theme.magenta}}.y{color:${theme.yellow}}.r{color:${theme.red}}.d{color:${theme.brightBlack}}
-.cur{background:${theme.cursor}}
+html,body{margin:0;height:100%;overflow:hidden;background:${theme.background}}
+${TERMINAL_FONT_PREVIEW_CSS}
 </style></head>
-<body><pre id="t">${SAMPLE_LINES.join('\n')}</pre>
+<body><pre class="orca-terminal-font-preview" id="t">${TERMINAL_FONT_PREVIEW_SAMPLE}</pre>
 <script>${SCRIPT}
 window.__orcaPreview(${JSON.stringify(look).replace(/</g, '\\u003c')});
 </script></body></html>`

@@ -5,10 +5,14 @@ import {
   type CreatedWorkspaceWarning
 } from '../../host-new-worktree-session-route'
 import { workspaceRouteHref } from '../../navigation/workspace-execution-host'
-import { taskRepoServer } from '../repositories/task-repo-host-routing'
+import { taskRepoClient, taskRepoServer } from '../repositories/task-repo-host-routing'
 import { settingsRead } from '../../settings/mobile-settings-read-operations'
 import type { WorkspaceSshStateModel } from './use-mobile-tasks-workspace-ssh-state'
-import { WORKTREE_CREATE_TIMEOUT_MS } from '../../new-workspace/creation/workspace-create-timeout'
+import { readNewWorktreeRuntimeCapabilities } from '../../new-workspace/creation/worktree-create-capability'
+import { createWorktreeWithNameRetry } from '../../new-workspace/creation/worktree-create-retry'
+import { workItemAgentLaunch } from '../../session/agent-launch/agent-launch-request'
+import { persistMobileNativeChatLaunchDraft } from '../../session/native-chat/composer/drafts/persist-mobile-native-chat-launch-draft'
+import { uncertainCreateMessage } from '../../new-workspace/creation/runtime/new-workspace-create-copy'
 import {
   type WorkspaceAgentChoice,
   isWorkspaceAgentEnabled,
@@ -21,10 +25,7 @@ import {
   resolveCreateSetupApproval,
   type CreateSetupApproval
 } from '../../new-workspace/creation/setup-hook-trust'
-import {
-  createdSetupReviewPrompt,
-  readSetupTrustMismatch
-} from '../../new-workspace/creation/created-worktree-setup-review'
+import { createdSetupReviewPrompt } from '../../new-workspace/creation/created-worktree-setup-review'
 import { setupHooksCreateSource } from '../../../../src/shared/worktree/setup-hooks-create-source'
 import { shouldResolveHostedReviewStartPoint } from '../../new-workspace/creation/hosted-review-start-point'
 import { useCallback } from 'react'
@@ -33,7 +34,6 @@ import type { SetupDecision } from '../mobile-tasks-provider-detail-types'
 import type { RuntimeTaskSettings } from '../mobile-tasks-view-state-types'
 import type { WorkspaceCreateParams } from '../../new-workspace/creation/workspace-create-params'
 import {
-  worktreeCreateRun,
   worktreeMrBaseResolve,
   worktreePrBaseResolve
 } from '../../new-workspace/creation/mobile-workspace-create-operations'
@@ -273,13 +273,28 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
           }
           approvedSetup = resolved.approved
         }
-        if (approvedSetup?.approvedSetupHash) {
-          params.approvedSetupHash = approvedSetup.approvedSetupHash
-        }
-        const createReply = await worktreeCreateRun.request(client, params, {
-          timeoutMs: WORKTREE_CREATE_TIMEOUT_MS
+        const repoClient = taskRepoClient(client, targetRepo)
+        const capabilities = await readNewWorktreeRuntimeCapabilities(repoClient)
+        const result = await createWorktreeWithNameRetry({
+          client: repoClient,
+          baseName: params.name ?? item.title,
+          buildParams: () => params,
+          maxAttempts: 1,
+          approvedSetupHash: approvedSetup?.approvedSetupHash,
+          worktreeCreateIdempotency: capabilities?.worktreeCreateIdempotency ?? false,
+          agentLaunch: workItemAgentLaunch(params, capabilities?.agentLaunch ?? false)
         })
-        const result = worktreeCreateRun.interpret(createReply)
+        if ('error' in result) {
+          throw new Error(result.replayed ? uncertainCreateMessage(false) : result.error)
+        }
+        if (result.draftTabId && params.startupDraft) {
+          await persistMobileNativeChatLaunchDraft(
+            hostId,
+            result.worktreeId,
+            result.draftTabId,
+            params.startupDraft
+          )
+        }
         triggerSuccess()
         setActionItem(null)
         setWorkspaceCreateDraft(null)
@@ -290,15 +305,15 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
             workspaceRouteHref(
               hostNewWorktreeSessionRoute(
                 hostId,
-                result.worktree.id,
-                result.worktree.displayName ?? item.title,
+                result.worktreeId,
+                result.name,
                 createdWorkspaceWarning(result.warning, notice)
               ),
               taskRepoServer(targetRepo)
             )
           )
         }
-        const mismatch = readSetupTrustMismatch(result)
+        const mismatch = result.setupTrustMismatch
         if (!mismatch) {
           open()
           return
@@ -312,7 +327,7 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
             trust: trustedOrcaHooks,
             mismatch
           }),
-          created: { worktreeId: result.worktree.id, open }
+          created: { worktreeId: result.worktreeId, open }
         })
       } catch (err) {
         triggerError()

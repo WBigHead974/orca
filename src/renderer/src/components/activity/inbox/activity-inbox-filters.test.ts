@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { makeTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
+import { makeTestBotItem } from '../../../../../shared/bots/bot-item.test-fixture'
+import { makeTestBot } from '../../../../../shared/bots/bot.test-fixture'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
 import type { ActivityInboxEntry } from './activity-inbox-entries'
 import {
@@ -40,19 +44,22 @@ function makeAgentEntry(
         }
       : {})
   }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a partial fixture holding only the fields the filters read.
-  const thread = {
+  const worktree = makeWorktree({
+    id: 'repo::wt',
+    repoId: 'repo',
+    branch: overrides.branch ?? 'qa-pr-55196-mac-stable-qg',
+    displayName: overrides.displayName ?? 'qa-pr-55196-mac-stable-qg'
+  })
+  const thread: AgentPaneThread = {
     paneKey: 'tab-1:leaf-1',
     paneTitle: overrides.paneTitle ?? 'PR 55196 stable QA lead',
-    worktree: {
-      id: 'repo::wt',
-      repoId: 'repo',
-      path: '/tmp/wt',
-      branch: overrides.branch ?? 'qa-pr-55196-mac-stable-qg',
-      displayName: overrides.displayName ?? 'qa-pr-55196-mac-stable-qg'
-    },
+    worktree,
     repo: null,
-    tab: { id: 'tab-1', title: overrides.paneTitle ?? 'PR 55196 stable QA lead' },
+    tab: makeTab({
+      id: 'tab-1',
+      worktreeId: worktree.id,
+      title: overrides.paneTitle ?? 'PR 55196 stable QA lead'
+    }),
     agentType: 'claude' as const,
     currentAgentState: state === 'done' ? null : state,
     currentAgentEntry: state === 'done' ? null : paneEntry,
@@ -62,7 +69,7 @@ function makeAgentEntry(
     latestEvent: null,
     events: [],
     unread: !(overrides.read ?? false)
-  } as unknown as AgentPaneThread
+  }
 
   return {
     kind: 'agent',
@@ -72,12 +79,7 @@ function makeAgentEntry(
     ask: overrides.ask ?? false,
     read: overrides.read ?? false,
     ...(overrides.todo ? { todo: true } : {}),
-    bot: overrides.botName
-      ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture holding only the fields the inbox filters read.
-        ({ id: 'bot-1', hostId: 'local', name: overrides.botName } as NonNullable<
-          Extract<ActivityInboxEntry, { kind: 'agent' }>['bot']
-        >)
-      : null
+    bot: overrides.botName ? makeTestBot({ name: overrides.botName }) : null
   }
 }
 
@@ -110,17 +112,15 @@ describe('matchesActivityInboxStatusFilter', () => {
   })
 
   it('classifies bot items and access requests under attention', () => {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a partial fixture holding only the fields the filters read.
-    const itemEntry = {
+    const itemEntry: ActivityInboxEntry = {
       kind: 'item',
       key: 'item:1',
       at: 1_000,
       read: false,
-      bot: { id: 'bot-1', hostId: 'local', name: 'Eng - Jeff Dean' },
-      item: { uid: 'u1', number: 42, title: 'Review PR #42', lastActivityAt: 1_000 }
-    } as unknown as ActivityInboxEntry
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a partial fixture holding only the fields the filters read.
-    const accessEntry = {
+      bot: makeTestBot({ name: 'Eng - Jeff Dean' }),
+      item: makeTestBotItem(42, { uid: 'u1', title: 'Review PR #42', lastActivityAt: 1_000 })
+    }
+    const accessEntry: ActivityInboxEntry = {
       kind: 'access',
       key: 'access:1',
       at: 1_000,
@@ -130,11 +130,13 @@ describe('matchesActivityInboxStatusFilter', () => {
         requestId: 'r1',
         botId: 'bot-1',
         source: 'slack',
+        workspaceId: 'workspace-1',
+        workspaceName: 'Test workspace',
         createdAt: 1_000,
         expiresAt: 2_000,
-        requester: { name: 'Brennan', handle: 'brennan' }
+        requester: { id: 'user-1', name: 'Brennan', handle: 'brennan', detail: 'Brennan' }
       }
-    } as unknown as ActivityInboxEntry
+    }
 
     expect(matchesActivityInboxStatusFilter(itemEntry, 'attention')).toBe(true)
     expect(matchesActivityInboxStatusFilter(itemEntry, 'done')).toBe(false)

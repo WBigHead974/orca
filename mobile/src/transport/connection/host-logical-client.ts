@@ -1,4 +1,5 @@
-import { AppState, Platform } from 'react-native'
+import { AppState } from 'react-native'
+import { hasNativePairingKeychain } from '../../host-credentials/pairing-keychain'
 import { setKeptBotsRevoked } from '../../bots/kept-server-bot-listings'
 import { processDeviceStore } from '../../device-store/device-store'
 import { connect } from '../rpc/direct-rpc-connect'
@@ -27,7 +28,7 @@ export function openHostLogicalClient(
   // Keep app-visible RPC/subscription identity stable while replacing physical sockets.
   // Web runs no relay supervisor, so it must keep dialing whatever endpoint it has.
   const logical = createStableLogicalRpcClient(
-    Platform.OS !== 'web' && skipsDirectEndpoint(host)
+    hasNativePairingKeychain && skipsDirectEndpoint(host)
       ? createUndialableDirectClient()
       : connect(host.endpoint, host.deviceToken, host.publicKeyB64, {
           onLog,
@@ -45,7 +46,7 @@ export function openHostLogicalClient(
         }),
     directPathForEndpoint(host.endpoint)
   )
-  if (Platform.OS === 'web') {
+  if (!hasNativePairingKeychain) {
     return logical
   }
 

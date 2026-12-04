@@ -1,8 +1,8 @@
-import { Platform } from 'react-native'
 import * as z from 'zod'
 import { hashMobileRelayCredential } from './mobile-relay-credential-hash'
 import {
   deletePairingKeychainItem,
+  hasNativePairingKeychain,
   readPairingKeychainItem,
   writePairingKeychainItem
 } from '../../host-credentials/pairing-keychain'
@@ -66,7 +66,7 @@ export async function writeMobileRelayDirectUpgradeJournal(
 }
 
 export async function deleteMobileRelayDirectUpgradeJournal(hostId: string): Promise<void> {
-  if (Platform.OS === 'web') {
+  if (!hasNativePairingKeychain) {
     return
   }
   await deletePairingKeychainItem(journalKey(hostId))
@@ -81,7 +81,7 @@ function encodeBase64Url(value: Uint8Array): string {
 }
 
 function requireNativeSecretStore(): void {
-  if (Platform.OS === 'web') {
+  if (!hasNativePairingKeychain) {
     throw new Error('Orca Relay upgrade state requires a native secret store')
   }
 }

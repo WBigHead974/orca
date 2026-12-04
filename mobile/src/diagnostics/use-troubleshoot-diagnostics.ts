@@ -10,7 +10,15 @@ import {
 import { formatEndpoint, testHostReachability, unreachableHostDetail } from './host-reachability'
 import type { CheckResult, DiagnosticStatus } from './troubleshoot-view'
 
-export function useTroubleshootDiagnostics() {
+export function useTroubleshootDiagnostics({
+  checkInternet = true,
+  createSocket,
+  platform = `${Platform.OS} ${Platform.Version ?? ''}`.trim()
+}: {
+  checkInternet?: boolean
+  createSocket?: (url: string) => WebSocket
+  platform?: string
+} = {}) {
   const t = useMobileTranslation()
   const [diagnosticStatus, setDiagnosticStatus] = useState<DiagnosticStatus>('idle')
   const [checks, setChecks] = useState<CheckResult[]>([])
@@ -100,51 +108,52 @@ export function useTroubleshootDiagnostics() {
     }
     setChecks([...results])
 
-    const internetCheck = startDiagnosticFetchTimeout(5000)
-    activeInternetCheckRef.current = internetCheck
-    try {
-      const resp = await fetch('https://dns.google/resolve?name=example.com&type=A', {
-        signal: internetCheck.signal
-      })
+    if (checkInternet) {
+      const internetCheck = startDiagnosticFetchTimeout(5000)
+      activeInternetCheckRef.current = internetCheck
+      try {
+        const resp = await fetch('https://dns.google/resolve?name=example.com&type=A', {
+          signal: internetCheck.signal
+        })
+        if (!isCurrentRun()) {
+          return
+        }
+        results.push(
+          resp.ok
+            ? {
+                label: t('diagnostics.useTroubleshootDiagnostics.internet', 'Internet'),
+                status: 'pass',
+                detail: t('diagnostics.useTroubleshootDiagnostics.connected', 'Connected')
+              }
+            : {
+                label: t('diagnostics.useTroubleshootDiagnostics.internet', 'Internet'),
+                status: 'warn',
+                detail: t(
+                  'diagnostics.useTroubleshootDiagnostics.unexpectedResponse',
+                  'Unexpected response'
+                )
+              }
+        )
+      } catch {
+        if (!isCurrentRun()) {
+          return
+        }
+        results.push({
+          label: t('diagnostics.useTroubleshootDiagnostics.internet', 'Internet'),
+          status: 'fail',
+          detail: t('diagnostics.useTroubleshootDiagnostics.noConnection', 'No connection')
+        })
+      } finally {
+        internetCheck.dispose()
+        if (activeInternetCheckRef.current === internetCheck) {
+          activeInternetCheckRef.current = null
+        }
+      }
       if (!isCurrentRun()) {
         return
       }
-      results.push(
-        resp.ok
-          ? {
-              label: t('diagnostics.useTroubleshootDiagnostics.internet', 'Internet'),
-              status: 'pass',
-              detail: t('diagnostics.useTroubleshootDiagnostics.connected', 'Connected')
-            }
-          : {
-              label: t('diagnostics.useTroubleshootDiagnostics.internet', 'Internet'),
-              status: 'warn',
-              detail: t(
-                'diagnostics.useTroubleshootDiagnostics.unexpectedResponse',
-                'Unexpected response'
-              )
-            }
-      )
-    } catch {
-      if (!isCurrentRun()) {
-        return
-      }
-      results.push({
-        label: t('diagnostics.useTroubleshootDiagnostics.internet', 'Internet'),
-        status: 'fail',
-        detail: t('diagnostics.useTroubleshootDiagnostics.noConnection', 'No connection')
-      })
-    } finally {
-      internetCheck.dispose()
-      if (activeInternetCheckRef.current === internetCheck) {
-        activeInternetCheckRef.current = null
-      }
+      setChecks([...results])
     }
-
-    if (!isCurrentRun()) {
-      return
-    }
-    setChecks([...results])
 
     try {
       const hosts = await loadHosts()
@@ -152,7 +161,7 @@ export function useTroubleshootDiagnostics() {
         if (!isCurrentRun()) {
           return
         }
-        const reachable = await testHostReachability(host.endpoint)
+        const reachable = await testHostReachability(host.endpoint, createSocket)
         if (!isCurrentRun()) {
           return
         }
@@ -182,12 +191,12 @@ export function useTroubleshootDiagnostics() {
     results.push({
       label: t('diagnostics.useTroubleshootDiagnostics.platform', 'Platform'),
       status: 'pass',
-      detail: `${Platform.OS} ${Platform.Version ?? ''}`
+      detail: platform
     })
 
     setChecks([...results])
     setDiagnosticStatus('done')
-  }, [t])
+  }, [checkInternet, createSocket, platform, t])
 
   return { rootRef, diagnosticStatus, checks, hostEndpoints, runDiagnostics }
 }

@@ -1,0 +1,10 @@
+/.hvigor/
+/.idea/
+/build/
+/entry/build/
+/oh_modules/
+/entry/oh_modules/
+/local.properties
+/AppScope/resources/base/media/orca.png
+/entry/src/main/resources/rawfile/orca/
+/entry/src/main/resources/rawfile/orca.build/

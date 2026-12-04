@@ -1,6 +1,6 @@
 import { CheckCheck, Ellipsis, SquareTerminal, Trash2, WifiOff } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Animated as ScrollAnimated, RefreshControl, View, type HostInstance } from 'react-native'
+import { View, type HostInstance } from 'react-native'
 import {
   agentListRowsIn,
   buildAgentList,
@@ -9,6 +9,7 @@ import {
 } from '../../agents/agent-list-model'
 import { loadAgentListView, saveAgentListView } from '../../agents/agent-list-preferences'
 import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
+import { MobileRefreshScrollView } from '../../components/list/MobileRefreshScrollView'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
@@ -19,7 +20,6 @@ import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useSerializedStoredState } from '../../storage/use-serialized-stored-state'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import { useHostDisplay } from '../../host-descriptors/use-host-display'
 import { formatTimeAgo } from '../../worktree/agent-lineage/agent-row-display'
@@ -47,7 +47,6 @@ export function MobileHomeAgentsTab(props: {
   onNewWorkspace?: () => void
 }) {
   const t = useMobileTranslation()
-  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
@@ -64,7 +63,6 @@ export function MobileHomeAgentsTab(props: {
   const [pickedHost, setPickedHost] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [barHeight, setBarHeight] = useState(0)
-  const [refreshing, setRefreshing] = useState(false)
   const moreRef = useRef<HostInstance>(null)
   const { onBarHeightChange } = props
   const onBarHeight = useCallback(
@@ -90,10 +88,6 @@ export function MobileHomeAgentsTab(props: {
   const clearSection = (section: AgentListSection) => {
     const rows = agentListRowsIn([section]).filter((row) => row.clearable)
     return rows.length > 0 ? () => props.handlers.onClear(rows) : undefined
-  }
-  const pullToRefresh = () => {
-    setRefreshing(true)
-    void data.refreshAgents().finally(() => setRefreshing(false))
   }
   const setView = (next: typeof view) => {
     stored.setValue(next)
@@ -232,7 +226,7 @@ export function MobileHomeAgentsTab(props: {
           />
         }
       />
-      <ScrollAnimated.ScrollView
+      <MobileRefreshScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={[
           { paddingBottom: barHeight + spacing.sm },
@@ -240,18 +234,11 @@ export function MobileHomeAgentsTab(props: {
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={pullToRefresh}
-            tintColor={colors.textSecondary}
-            colors={[colors.textSecondary]}
-          />
-        }
+        onRefresh={data.refreshAgents}
       >
         <MobileHomeTabTitle title={title} tabTitle={tabTitle} computer={shownComputer} />
         <View style={styles.content}>{body}</View>
-      </ScrollAnimated.ScrollView>
+      </MobileRefreshScrollView>
       {props.active ? (
         <MobileHomeAgentsBottomBar
           query={query}

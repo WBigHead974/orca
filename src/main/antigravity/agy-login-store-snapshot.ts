@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getAntigravityWindowsHome } from './native-windows-credentials'
@@ -117,11 +116,6 @@ export async function readAgyLoginStoreSnapshot(
   }
   const path = join(store.dir, store.file)
   const readLive = async (): Promise<AgyLoginStoreSnapshot | null> => {
-    const file = await stat(path).catch(() => null)
-    if (!file) {
-      return null
-    }
-    const contents = `${file.ino}:${file.size}:${file.mtimeMs}`
     let raw: string | null
     try {
       raw = await readAntigravityCredentialFile(path)
@@ -134,7 +128,12 @@ export async function readAgyLoginStoreSnapshot(
     const grantId = fileStoreGrantId(raw)
     return grantId === null
       ? { contents: 'unreadable', grantId: null, readable: false, uncertain: false }
-      : { contents, grantId, readable: true, uncertain: false }
+      : {
+          contents: createHash('sha256').update(raw).digest('hex'),
+          grantId,
+          readable: true,
+          uncertain: false
+        }
   }
   const initial = await readLive()
   if (initial || process.platform === 'win32') {

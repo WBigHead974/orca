@@ -98,6 +98,7 @@ export class DirectRpcClient implements RpcClient {
       deviceToken,
       serverPublicKeyB64,
       prepareDeviceKeyAuth: options.prepareDeviceKeyAuth,
+      createSocket: options.createSocket,
       getCurrentSocket: () => this.socketSession?.socket ?? null,
       getState: () => this.getState(),
       getReconnectAttempt: () => this.getReconnectAttempt(),

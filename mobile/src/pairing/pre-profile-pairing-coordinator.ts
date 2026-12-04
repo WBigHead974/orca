@@ -1,4 +1,5 @@
 import { Platform } from 'react-native'
+import type { HostStatusReply } from '../transport/hosts/host-status-reply-schema'
 import { connect, type ConnectOptions } from '../transport/rpc/direct-rpc-connect'
 import { resolvePairingHostIdentity, savePairedHost } from '../host-catalog/host-store'
 import type { PairingOffer } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
@@ -36,10 +37,13 @@ import { registerFreshMobileDeviceKey } from './mobile-device-key-registration'
 import {
   assertPairingActive,
   commitDirectPairingResult,
-  commitRelayPairingResult
+  commitRelayPairingResult,
+  type PairingCommitDependencies
 } from './pre-profile-pairing-commit'
 import { activateHostDeviceKey } from '../host-credentials/host-device-key-store'
 import { assertMobilePairingOffer } from './mobile-pairing-offer-scope'
+import { hasNativePairingKeychain } from '../host-credentials/pairing-keychain'
+import { skipsDirectEndpoint } from '../transport/connection/undialable-direct-endpoint'
 
 export type PreProfilePairingAttempt = {
   readonly result: Promise<{ hostId: string }>
@@ -47,24 +51,16 @@ export type PreProfilePairingAttempt = {
   dispose(): void
 }
 
-type Dependencies = {
+type Dependencies = PairingCommitDependencies & {
   connectDirect: typeof connect
   connectRelay: typeof connectMobileRelayForPairing
   resolveInviteDirector: typeof resolvePairingInviteThroughDirector
   resolveHostIdentity: typeof resolvePairingHostIdentity
-  savePairedHost: typeof savePairedHost
-  saveJournal: typeof saveMobileRelayPairingJournal
   updateJournal: typeof updateMobileRelayPairingJournal
-  clearJournal: typeof clearMobileRelayPairingJournal
   releaseJournal: typeof releaseMobileRelayPairingJournal
   recoverPendingJournal: () => Promise<void>
-  writeCredentialBundle: typeof writeMobileRelayCredentialBundle
-  recordDescriptorFromStatus: typeof recordHostDescriptorFromStatus
-  exchangeTicket: typeof exchangePairingTicket
-  registerDeviceKey: typeof registerFreshMobileDeviceKey
-  activateDeviceKey: typeof activateHostDeviceKey
+  validateStatus?: (status: HostStatusReply | null) => void
   now: () => number
-  platform: string
 }
 
 const defaultDependencies: Dependencies = {
@@ -84,7 +80,7 @@ const defaultDependencies: Dependencies = {
   registerDeviceKey: registerFreshMobileDeviceKey,
   activateDeviceKey: activateHostDeviceKey,
   now: Date.now,
-  platform: Platform.OS
+  platform: hasNativePairingKeychain ? 'native' : Platform.OS
 }
 
 // How long a new scan lets a previous attempt's recovery publish a committed
@@ -195,14 +191,20 @@ async function runPairing(
     assertPairingActive(isDisposed)
   }
 
-  const directClient = dependencies.connectDirect(
-    offer.endpoint,
-    offer.deviceToken,
-    offer.publicKeyB64,
-    { ...connectOptions, onLog: attributePairingLogPath('direct', connectOptions?.onLog) }
-  )
-  clients.add(directClient)
-  const candidates: PairingCandidate[] = [{ path: 'direct', client: directClient }]
+  const candidates: PairingCandidate[] = []
+  if (!journal || !skipsDirectEndpoint(offer)) {
+    const client = dependencies.connectDirect(
+      offer.endpoint,
+      offer.deviceToken,
+      offer.publicKeyB64,
+      {
+        ...connectOptions,
+        onLog: attributePairingLogPath('direct', connectOptions?.onLog)
+      }
+    )
+    clients.add(client)
+    candidates.push({ path: 'direct', client })
+  }
   const log = createPairingRelayLogger(connectOptions?.onLog)
   if (journal) {
     log(
@@ -243,6 +245,7 @@ async function runPairing(
   const winner = await racePairingCandidates(candidates)
   log('success', 'Pairing path selected', `winner: ${winner.path}`)
   assertPairingActive(isDisposed)
+  dependencies.validateStatus?.(winner.status)
 
   if (!journal) {
     return commitDirectPairingResult({

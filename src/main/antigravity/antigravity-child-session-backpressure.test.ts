@@ -1,4 +1,12 @@
-import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -833,26 +841,30 @@ describe('antigravity child observer backpressure, roster, label, and timer inva
 
       // Now track B, then permanently delete B's transcript as B vanishes and C arrives (maxTracked=1):
       // bounded retries must eventually clear needsFinalDrain so C can evict B instead of spinning forever.
+      const membersPath = join(swarmDir, 'members.json')
       writeFileSync(
-        join(swarmDir, 'members.json'),
+        membersPath,
         JSON.stringify({
           members: {
             b: { conversation_id: workerB, role: 'worker', phase: 'RUNNING', wake_mode: 'working' }
           }
         })
       )
+      utimesSync(membersPath, 1_000, 1_000)
       await observer!.flushForTest!()
       expect(translator.subagents.has(workerB)).toBe(true)
 
       rmSync(logB, { force: true })
       writeFileSync(
-        join(swarmDir, 'members.json'),
+        membersPath,
         JSON.stringify({
           members: {
             c: { conversation_id: workerC, role: 'worker', phase: 'RUNNING', wake_mode: 'working' }
           }
         })
       )
+      // The B and C snapshots have the same byte length.
+      utimesSync(membersPath, 1_002, 1_002)
       for (let tick = 0; tick < 6; tick += 1) {
         await observer!.flushForTest!()
       }

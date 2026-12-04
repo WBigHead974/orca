@@ -111,9 +111,11 @@ export function observeJournalDomainInputItem(
     return
   }
   let latest = 0
-  for (const { submission, facts } of candidates(db, target)) {
-    if ((facts.handover?.fence ?? facts.admission.fence ?? submission.fence) === fence) {
-      latest = Math.max(latest, facts.handover?.sequence ?? submission.submittedSequence ?? 0)
+  if (!turn?.userItemId) {
+    for (const { submission, facts } of candidates(db, target)) {
+      if ((facts.handover?.fence ?? facts.admission.fence ?? submission.fence) === fence) {
+        latest = Math.max(latest, facts.handover?.sequence ?? submission.submittedSequence ?? 0)
+      }
     }
   }
   for (const { submission, facts, sourceSequence } of candidates(db, target)) {

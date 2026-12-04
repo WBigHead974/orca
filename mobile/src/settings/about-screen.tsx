@@ -35,7 +35,7 @@ export default function AboutScreen({
   children
 }: {
   onBack: () => void
-  openExternal: (url: string) => Promise<unknown>
+  openExternal: (url: string) => Promise<boolean>
   versionLabel: string
   /** The app's update rows, under the links. */
   children?: ReactNode
@@ -46,7 +46,10 @@ export default function AboutScreen({
   const [error, setError] = useState(false)
   const openLink = (url: string) => {
     setError(false)
-    void openExternal(url).catch(() => setError(true))
+    void openExternal(url).then(
+      (opened) => setError(!opened),
+      () => setError(true)
+    )
   }
 
   return (

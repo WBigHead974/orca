@@ -13,6 +13,7 @@ import type { ConnectionLogSink } from '../diagnostics/connection/connection-log
 import type { RpcResponse } from '../transport/rpc/rpc-wire-types'
 import { websocketPayloadToUint8 } from '../transport/encryption/websocket-payload-bytes'
 import { relayConnectWebSocketUrl } from '../transport/relay/mobile-relay-connect-url'
+import { openRelaySocket } from '../transport/relay/relay-network'
 import { WsInboundMessageQueue } from '../../../src/shared/network/websocket/ws-inbound-message-queue'
 
 import { RelayOuterError } from '../transport/encryption/mobile-relay-e2ee-link'
@@ -46,7 +47,7 @@ export function connectMobileRelayForPairing(args: {
   const log = createPairingRelayLogger(args.onLog)
   const cellHost = redactSocketEndpoint(socketUrl)
   log('info', 'Relay: dialing cell', cellHost)
-  const socket = (args.createSocket ?? ((url) => new WebSocket(url)))(socketUrl)
+  const socket = (args.createSocket ?? openRelaySocket)(socketUrl)
   const session = MobileE2EEV2ClientSession.create({
     desktopPublicKeyB64: args.desktopPublicKeyB64,
     transport: 'relay',

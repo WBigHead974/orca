@@ -16,6 +16,12 @@ import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { WebSocketTransport } from '../../runtime/rpc/transports/websocket/ws-transport'
 import { reconcileStartupManagedAgentHooks } from './managed-agent-hook-startup'
 
+vi.mock('../../codex/trust/project-trust/codex-project-trust-worker-spawn', async () => ({
+  spawnCodexProjectTrustWorker: (
+    await import('../../codex/trust/project-trust/codex-project-trust-worker.test-fixture')
+  ).codexProjectTrustTestWorker.factory
+}))
+
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => {
   try {

@@ -237,6 +237,7 @@ export function ListRow({
       </View>
     )
   }
+  const role = accessibilityRole ?? (selected === undefined ? 'button' : 'radio')
   return (
     <Pressable
       onPress={() => {
@@ -256,10 +257,15 @@ export function ListRow({
       }
       delayLongPress={onLongPress ? 400 : undefined}
       disabled={inertState.disabled}
-      accessibilityRole={accessibilityRole ?? (selected === undefined ? 'button' : 'radio')}
+      accessibilityRole={role}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
+      aria-checked={
+        role === 'radio' || role === 'checkbox' || role === 'switch'
+          ? (selected ?? checked)
+          : undefined
+      }
       accessibilityState={
         selected === undefined
           ? {

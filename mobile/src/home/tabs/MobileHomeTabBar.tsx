@@ -78,6 +78,7 @@ function TabButton(props: {
       accessibilityRole="tab"
       accessibilityLabel={props.badge > 0 ? `${props.label}, ${props.badge}` : props.label}
       accessibilityState={{ selected: props.selected }}
+      aria-selected={Platform.OS === 'web' ? props.selected : undefined}
       onPress={props.onPress}
       // A tab is a button, so it dims while held; it never scales.
       style={({ pressed }) => [

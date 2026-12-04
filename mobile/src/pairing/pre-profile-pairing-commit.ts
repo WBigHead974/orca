@@ -15,7 +15,7 @@ import {
   finalizeMobilePairingCredential,
   type registerFreshMobileDeviceKey
 } from './mobile-device-key-registration'
-import { directHost, relayHost } from './pairing-relay-host'
+import { directHost, recordWinnerDescriptor, relayHost } from './pairing-relay-host'
 import {
   promotePairingJournalCredential,
   type writeMobileRelayCredentialBundle
@@ -27,7 +27,7 @@ import type {
 import type { PairingRelayLogger } from '../diagnostics/connection/pairing-relay-log'
 import type { recordHostDescriptorFromStatus } from '../host-descriptors/host-descriptor-recorder'
 
-type PairingCommitDependencies = {
+export type PairingCommitDependencies = {
   platform: string
   registerDeviceKey: typeof registerFreshMobileDeviceKey
   exchangeTicket: typeof exchangePairingTicket
@@ -42,21 +42,6 @@ type PairingCommitDependencies = {
 export function assertPairingActive(isDisposed: () => boolean): void {
   if (isDisposed()) {
     throw new Error('mobile pairing cancelled')
-  }
-}
-
-function recordWinnerDescriptor(
-  recordDescriptorFromStatusFn: typeof recordHostDescriptorFromStatus,
-  hostId: string,
-  status: HostStatusReply | null
-): void {
-  if (!status) {
-    return
-  }
-  try {
-    recordDescriptorFromStatusFn(hostId, status)
-  } catch {
-    // Best-effort bookkeeping; the host is already saved.
   }
 }
 

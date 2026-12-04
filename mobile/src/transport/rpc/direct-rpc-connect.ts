@@ -13,6 +13,7 @@ export type ConnectOptions = {
   previouslyConnected?: boolean
   /** Optional native Ed25519 device-key auth session provider (injected by native host lifecycle). */
   prepareDeviceKeyAuth?: PrepareMobileDeviceKeyAuth
+  createSocket?: (endpoint: string) => WebSocket
 }
 
 export function connect(

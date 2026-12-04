@@ -10,7 +10,7 @@ export type ConnectionDiagnosticsReport = ConnectionDiagnosticsSubmission & {
 
 export interface DiagnosticsDeviceOperations {
   report(): Promise<ConnectionDiagnosticsReport>
-  submit(
+  submit?(
     submission: ConnectionDiagnosticsSubmission
   ): Promise<ConnectionDiagnosticsSubmissionResult>
 }

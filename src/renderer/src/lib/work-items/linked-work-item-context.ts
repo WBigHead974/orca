@@ -1,3 +1,4 @@
+import { buildLinearLaunchContextBlock } from '../../../../shared/work-items/linear-launch-context'
 import type { TaskProvider } from '../../../../shared/work-items/task-providers'
 
 export type LinkedWorkItemContext = {
@@ -56,13 +57,6 @@ function formatDraftContextBlock(value: string): string {
   return `${value.trimEnd()}\n`
 }
 
-export type LinearLaunchContextArgs = {
-  provider?: TaskProvider
-  identifier: string | undefined
-  title?: string
-  url?: string
-}
-
 function isLinearWorkItemReference(
   args:
     | {
@@ -78,21 +72,6 @@ function isLinearWorkItemReference(
     Boolean(args?.linearIdentifier?.trim()) ||
     args?.linkedContext?.provider === 'linear'
   )
-}
-
-// Linear prose is untrusted; terminal drafts carry only the selected issue’s stable identity/link fields.
-export function buildLinearLaunchContextBlock(args: LinearLaunchContextArgs): string | null {
-  const identifier = args.identifier?.trim()
-  const url = args.url?.trim()
-  if (!identifier && !url) {
-    return null
-  }
-
-  const lines = [identifier ? `Linked Linear issue: ${identifier}` : 'Linked Linear issue']
-  if (url) {
-    lines.push(url)
-  }
-  return lines.join('\n')
 }
 
 function escapeLinkedContextControlChars(value: string): string {
@@ -159,9 +138,7 @@ export function getLaunchableWorkItemDraftContent(args: {
   }
   if (isLinearWorkItemReference(args)) {
     const linearBlock = buildLinearLaunchContextBlock({
-      provider: args.provider,
       identifier: args.linearIdentifier,
-      title: args.title,
       url: args.url
     })
     return linearBlock ? formatDraftContextBlock(linearBlock) : ''
@@ -188,9 +165,7 @@ export function resolveQuickCreateLinkedWorkItemPrompt(
   const trimmedNote = note.trim()
   const linearBlock = isLinearWorkItemReference(linkedWorkItem)
     ? buildLinearLaunchContextBlock({
-        provider: linkedWorkItem?.provider,
         identifier: linkedWorkItem?.linearIdentifier,
-        title: linkedWorkItem?.title,
         url: linkedWorkItem?.url
       })
     : null

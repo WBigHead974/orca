@@ -39,7 +39,7 @@ function hostClientContext(
       effect('force-reconnect', { hostId: HOST_ID })
       return Promise.resolve()
     },
-    refreshHostClient: () => {},
+    refreshHostClient: async () => {},
     forgetHostClient: () => {},
     disconnectHostClient: () => {},
     getState: () => 'connected',

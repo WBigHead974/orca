@@ -31,14 +31,14 @@ export const ACP_MESSAGE_ENDS = new Set([CHILD_STATUS, 'user_message_chunk'])
  *  still resume past one. */
 export const ACP_MESSAGE_BOUNDARIES = new Set(['tool_call', 'tool_call_update', 'plan'])
 
-export type AcpUpdateFields = {
+export type AcpUpdateFields = Readonly<{
   sessionId?: string
   sessionUpdate?: string
   messageId?: string
   toolCallId?: string
   /** An OpenCode child session's update. */
   child?: boolean
-}
+}>
 
 /** A key outside any string: an unescaped quote can't sit inside a JSON string. */
 const field = (name: string): RegExp => new RegExp(`"${name}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`)
@@ -74,8 +74,7 @@ function updateFields(line: string): AcpUpdateFields {
   }
 }
 
-/** A session update's fields, or null for any other line; only the envelope's start is read. */
-export function acpSessionUpdateFields(line: string): AcpUpdateFields | null {
+function scanAcpSessionUpdateFields(line: string): AcpUpdateFields | null {
   const { properties } = leadingJsonEnvelope(line.slice(0, ENVELOPE_SCAN_CHARS), {
     stopAtContainer: true,
     maxFields: 8
@@ -88,6 +87,23 @@ export function acpSessionUpdateFields(line: string): AcpUpdateFields | null {
   return ACP_SESSION_UPDATE_METHODS.has(method)
     ? fields
     : { ...fields, child: true, sessionUpdate: fields.sessionUpdate ?? CHILD_STATUS }
+}
+
+let lastLine: string | undefined
+let lastFields: AcpUpdateFields | null = null
+
+/** A session update's fields, or null for any other line; only the envelope's start is read. */
+export function acpSessionUpdateFields(line: string): AcpUpdateFields | null {
+  if (line === lastLine) {
+    return lastFields
+  }
+  const fields = scanAcpSessionUpdateFields(line)
+  // Replay and ack tracking read the same line in succession. Keep at most one short line.
+  if (line.length <= ENVELOPE_SCAN_CHARS) {
+    lastLine = line
+    lastFields = fields
+  }
+  return fields
 }
 
 const CHILD_ENDED = /"status"\s*:\s*"(?:completed|failed|interrupted)"/

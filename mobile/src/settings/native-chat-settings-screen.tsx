@@ -27,18 +27,19 @@ import { SettingsScreen, SettingsSection, settingsScreenStylesSheet } from './se
 import { useThemedStyles } from '../theme/themed-styles'
 
 const IOS = Platform.OS === 'ios'
+const WEB = Platform.OS === 'web'
 
 function fontOptions(t: Translate): PickerOption<NativeChatFont>[] {
   return [
     {
       value: 'system',
       label: t('settings.nativeChatText.fontSystem', 'System'),
-      subtitle: IOS ? 'SF Pro' : 'Roboto'
+      subtitle: WEB ? undefined : IOS ? 'SF Pro' : 'Roboto'
     },
     {
       value: 'serif',
       label: t('settings.nativeChatText.fontSerif', 'Serif'),
-      subtitle: IOS ? 'New York' : 'Noto Serif'
+      subtitle: WEB ? undefined : IOS ? 'New York' : 'Noto Serif'
     },
     {
       value: 'mono',

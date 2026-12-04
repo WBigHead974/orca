@@ -17,6 +17,7 @@
   "exclude": [
     "node_modules",
     "android",
+    "harmony",
     "ios",
     "**/*.test.ts",
     "**/*.test.tsx",

@@ -8859,5 +8859,48 @@
     "hostUnavailable": "无法连接到那台电脑",
     "cloneAccessFailed": "找不到此仓库，或它是私有的。请在 {{host}} 上登录 {{service}} 后重试。",
     "cloneFailedLine": "无法克隆 {{name}}。"
+  },
+  "harmony": {
+    "attentionWidget": {
+      "settings": "待你处理卡片",
+      "showNames": "显示工作区和会话名称",
+      "privacy": "开启后，Orca 应用外也会显示这些名称。卡片在 Orca 打开且已连接时更新。",
+      "title": "待你处理",
+      "checking": "正在检查会话…",
+      "sessionUnavailable": "此会话已不可用，或已无需处理。",
+      "pair": "配对电脑",
+      "refresh": "刷新状态",
+      "empty": "没有待你处理的会话。"
+    },
+    "shell": {
+      "screenUnavailable": "鸿蒙版暂未提供此页面。",
+      "noPairedComputers": "没有可用的已配对电脑。",
+      "loadComputersFailed": "无法加载已配对的电脑。"
+    },
+    "workspace": {
+      "title": "Orca 工作区",
+      "opening": "正在打开工作区…",
+      "openFailed": "无法打开工作区，请重试。"
+    },
+    "connection": {
+      "phoneUpdate": "请更新手机上的 Orca 后再连接。",
+      "hostUpdate": "请更新主机上的 Orca 后再连接。",
+      "pairingRefused": "配对被拒绝。请生成新的移动端配对链接。",
+      "unreachable": "无法连接 Orca 主机。请检查地址和网络后重试。",
+      "invalidLink": "请输入 Orca 移动端配对链接。",
+      "invalidDirectAddress": "请使用包含可直连主机地址的配对链接。",
+      "relayUnreachable": "无法通过 Orca Relay 配对。请确认电脑上的 Orca 正在运行，再生成新的配对码。",
+      "saveFailed": "无法在这台设备上保存配对。",
+      "readFailed": "无法读取已保存的配对。",
+      "failed": "Orca 无法连接到电脑。"
+    },
+    "startup": {
+      "loading": "正在加载…",
+      "legacyBlocked": "无法导入已保存的配对。",
+      "clearLegacy": "清除已保存的配对",
+      "clearLegacyTitle": "清除已保存的配对？",
+      "clearLegacyMessage": "需要新的移动端配对链接才能重新连接这台电脑。",
+      "clearLegacyFailed": "无法清除已保存的配对，请重试。"
+    }
   }
 }

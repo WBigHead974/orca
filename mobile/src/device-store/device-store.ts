@@ -5,7 +5,7 @@ import type {
 } from './device-store-contract'
 import type { AESEncryptionKey } from 'expo-crypto'
 import { Directory, Paths } from 'expo-file-system'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { createExpoGenerationFileSystem } from '../mobile-web-shell/generations/generation-store-file-system'
 import { loadStoredHostProfiles } from '../host-catalog/host-metadata-store'
 import {
@@ -258,6 +258,8 @@ export function createDeviceStore(options: DeviceStoreOptions): DeviceStore {
 
 let processStore: DeviceStore | null = null
 let started = false
+
+export const hasLocalDeviceStore = Platform.OS !== 'web'
 
 export function processDeviceStore(): DeviceStore {
   if (processStore === null) {

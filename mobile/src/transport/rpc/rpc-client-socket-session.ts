@@ -28,6 +28,7 @@ type SocketSessionOptions = {
   shouldPreferBearerToken?: () => boolean
   onDeviceKeyFallbackToToken?: () => void
   framingPolicy: PairedE2EEFramingPolicy
+  createSocket?: (endpoint: string) => WebSocket
   getCurrentSocket: () => WebSocket | null
   getState: () => ConnectionState
   getReconnectAttempt: () => number
@@ -57,7 +58,9 @@ export class RpcClientSocketSession {
   private readonly deadlines: RpcSocketDeadlineTimers
 
   constructor(private readonly options: SocketSessionOptions) {
-    this.socket = receiveBinaryAsBase64(new WebSocket(options.endpoint))
+    this.socket = receiveBinaryAsBase64(
+      options.createSocket?.(options.endpoint) ?? new WebSocket(options.endpoint)
+    )
     this.deadlines = new RpcSocketDeadlineTimers({
       isPending: (kind) =>
         this.options.getCurrentSocket() === this.socket &&

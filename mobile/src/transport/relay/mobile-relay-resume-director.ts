@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { parseRetryAfterHeaderMs } from '../../../../src/shared/network/retry-after-header'
 import { MOBILE_RELAY_RETRY_AFTER_MAX_MS } from './mobile-relay-retry-delays'
 import type { MobileRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { fetchRelayDirector } from './relay-network'
 
 const MAX_RESPONSE_BYTES = 16 * 1024
 
@@ -69,16 +70,20 @@ export async function resolveMobileRelayEndpoint(args: {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const url = new URL('/v1/resolve', args.relay.directorUrl)
-    const response = await (args.fetchImpl ?? fetch)(url.toString(), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        v: 1,
-        relayHostId: args.relay.relayHostId,
-        resumeToken: args.resumeToken
-      }),
-      signal: controller.signal
-    })
+    const response = await (args.fetchImpl ?? fetchRelayDirector)(
+      url.toString(),
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          v: 1,
+          relayHostId: args.relay.relayHostId,
+          resumeToken: args.resumeToken
+        }),
+        signal: controller.signal
+      },
+      timeoutMs
+    )
     if (!response.ok) {
       throw new RelayDirectorHttpError(
         response.status,

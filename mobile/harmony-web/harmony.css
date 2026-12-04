@@ -1,0 +1,234 @@
+@font-face {
+  font-family: Geist;
+  src: url('/harmony-geist.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Values match the Orca theme tokens in src/renderer/src/assets/main.css. */
+:root {
+  color-scheme: light dark;
+  --background: #fff;
+  --foreground: #0a0a0a;
+  --card: #fff;
+  --card-foreground: #0a0a0a;
+  --muted-foreground: #696969;
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --accent: #f5f5f5;
+  --accent-foreground: #171717;
+  --border: #e5e5e5;
+  --ring: #a1a1a1;
+  --destructive: #e40014;
+  --destructive-foreground: #fff;
+  --radius: 0.625rem;
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #f0f0f0;
+  --card: #171717;
+  --card-foreground: #f0f0f0;
+  --muted-foreground: #acacac;
+  --primary: #e5e5e5;
+  --primary-foreground: #171717;
+  --accent: #404040;
+  --accent-foreground: #f0f0f0;
+  --border: rgb(255 255 255 / 0.07);
+  --ring: #737373;
+  --destructive: #ff6568;
+  --destructive-foreground: #450a0a;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+#root {
+  position: fixed;
+  inset: 0;
+}
+
+.mobile-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.mobile-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+:is(.shell-screen, .shell-dialog, #host-view) {
+  font:
+    400 0.875rem/1.5 Geist,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.shell-screen {
+  display: grid;
+  align-items: safe center;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: calc(2rem + var(--harmony-inset-top, 0px)) calc(1.5rem + var(--harmony-inset-right, 0px))
+    calc(2rem + var(--harmony-inset-bottom, 0px)) calc(1.5rem + var(--harmony-inset-left, 0px));
+}
+
+.surface {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) p {
+  margin: 0;
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) button {
+  border-radius: var(--radius-md);
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  border: 1px solid transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) button.secondary {
+  border-color: var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) button.secondary:active {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) button.destructive {
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:where(.shell-screen, .shell-dialog, #host-view) :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0.5rem;
+}
+
+.shell-dialog {
+  width: min(calc(100% - 3rem), 27rem);
+  color: var(--foreground);
+  background: var(--card);
+  border: 0;
+  border-radius: var(--radius-xl);
+  padding: 0;
+}
+
+.shell-dialog::backdrop {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+
+#host-view,
+#workspace-frame,
+.workspace-loading {
+  position: fixed;
+  inset: 0;
+}
+
+#host-view:not([data-overlay]) {
+  background: var(--background);
+}
+
+#host-view[data-covered] {
+  visibility: hidden;
+}
+
+.shell-screen > .surface {
+  width: min(100%, 27rem);
+  margin-inline: auto;
+}
+
+#workspace-frame iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+
+.workspace-loading {
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+
+.notice {
+  position: fixed;
+  left: calc(1rem + var(--harmony-inset-left, 0px));
+  right: calc(1rem + var(--harmony-inset-right, 0px));
+  bottom: calc(1rem + var(--harmony-inset-bottom, 0px));
+  max-width: 27rem;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  color: var(--card-foreground);
+}

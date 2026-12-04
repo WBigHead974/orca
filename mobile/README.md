@@ -82,6 +82,10 @@ If the phone has a stale host entry, remove it from the app and pair again.
 
 ## Development Paths
 
+### HarmonyOS NEXT
+
+See the [HarmonyOS build and pairing guide](harmony/README.md).
+
 ### Android Phone
 
 1. Install Expo Go from Google Play

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/harmony-icon.png" />
+    <link rel="stylesheet" href="/harmony.css" />
+    <title>Orca</title>
+    <script type="module" src="/harmony.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <main id="startup" class="shell-screen">
+      <section class="surface">
+        <p id="startup-status" role="status">Loading…</p>
+        <button id="startup-retry" class="secondary" type="button" hidden>Retry</button>
+        <button id="startup-clear-legacy" class="secondary" type="button" hidden>
+          Clear saved pairing
+        </button>
+      </section>
+    </main>
+    <section id="host-view" aria-label="Orca workspaces" hidden>
+      <div id="workspace-frame"></div>
+      <div id="workspace-loading" class="workspace-loading" role="status" hidden>
+        Opening workspaces…
+      </div>
+      <div id="workspace-notice" class="notice" hidden>
+        <p id="notice-text" role="status"></p>
+        <button id="notice-close" class="secondary" type="button">Dismiss</button>
+      </div>
+    </section>
+  </body>
+</html>

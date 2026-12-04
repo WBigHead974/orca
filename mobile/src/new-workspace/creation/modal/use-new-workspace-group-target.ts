@@ -118,7 +118,7 @@ export function useGroupWorkspaceCreate(args: {
     warning?: CreatedWorkspaceWarning,
     executionHost?: ExecutionHostId
   ) => void
-  onClose: () => void
+  onClose?: () => void
 }) {
   const [creating, setCreating] = useState(false)
   async function create(): Promise<void> {
@@ -142,7 +142,7 @@ export function useGroupWorkspaceCreate(args: {
         return
       }
       triggerSuccess()
-      args.onClose()
+      args.onClose?.()
       args.onCreated(
         result.worktreeId,
         result.name,

@@ -1,12 +1,12 @@
 import { Settings } from 'lucide-react-native'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { Animated as ScrollAnimated, RefreshControl } from 'react-native'
 import Animated, {
   FadeIn,
   ReduceMotion,
   withTiming,
   type LayoutAnimationsValues
 } from 'react-native-reanimated'
+import { MobileRefreshScrollView } from '../../components/list/MobileRefreshScrollView'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -30,7 +30,6 @@ import {
   MobileHomeTabTitle,
   useMobileHomeTabTitle
 } from './MobileHomeTabHeader'
-import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** Home's first tab: bots, agents that need you or are working, the computers, and Tasks. */
 export function MobileHomeFeedTab(props: {
@@ -49,11 +48,9 @@ export function MobileHomeFeedTab(props: {
   /** Feed is the shown tab. */
   active: boolean
 }) {
-  const colors = useMobileColors()
   const t = useMobileTranslation()
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
-  const [refreshing, setRefreshing] = useState(false)
   const animate = useFeedMotion(props.active)
   // Pull to refresh needs the fold settled after the scroll, not snapped.
   const tabTitle = useMobileHomeTabTitle({ refreshable: true })
@@ -96,30 +93,18 @@ export function MobileHomeFeedTab(props: {
       </>
     )
   }
-  // Pull to refresh reads every connected computer's agents and workspaces again.
-  const refresh = () => {
-    setRefreshing(true)
-    void data.refreshAgents().finally(() => setRefreshing(false))
-  }
   const hasBots = data.bots.rows.length > 0
   const hasActiveAgents = data.activeAgents.length > 0 || data.activeRowsExpected > 0
   return (
     <>
       {header}
-      <ScrollAnimated.ScrollView
+      <MobileRefreshScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={[
           { paddingBottom: props.bottomInset },
           isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
         ]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refresh}
-            tintColor={colors.textSecondary}
-            colors={[colors.textSecondary]}
-          />
-        }
+        onRefresh={data.refreshAgents}
       >
         {pageTitle}
         <FeedMotionContext value={animate}>
@@ -170,7 +155,7 @@ export function MobileHomeFeedTab(props: {
             <MobileHomeAppUpdateCard />
           </FeedSection>
         </FeedMotionContext>
-      </ScrollAnimated.ScrollView>
+      </MobileRefreshScrollView>
     </>
   )
 }

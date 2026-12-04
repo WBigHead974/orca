@@ -5,3 +5,7 @@ export function newWorkspaceOverlayHref(hostIds: readonly string[]) {
 export function readOfferedHostIds(param: string): string[] {
   return param.split(',').filter((hostId) => hostId !== '')
 }
+
+export function newWorkspaceHostHref(hostId: string): `/h/${string}/new-workspace` {
+  return `/h/${encodeURIComponent(hostId)}/new-workspace`
+}

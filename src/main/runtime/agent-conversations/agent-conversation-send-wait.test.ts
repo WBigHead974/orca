@@ -359,7 +359,8 @@ it('each kind of end gives its own verdict', async () => {
     await current.settleAccepted(sent.chat.operationId, `turn-${requestId}`)
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, 'running')
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, state, outcome)
-    expect(await agentWait(requestId)).toMatchObject(verdict)
+    const result = await agentWait(requestId, 5_000)
+    expect(result, JSON.stringify(result)).toMatchObject(verdict)
   }
 })
 
@@ -571,65 +572,64 @@ it('waits as a long poll, subscribed before it reads, and lets go on every exit'
     }
   })
   const reads = current.host.journalReads
-  let windowRead = Promise.withResolvers<void>()
+  let firstRead = Promise.withResolvers<void>()
   const journalReads = vi.spyOn(current.host, 'journalReads').mockImplementation(async (id) => {
     order.push('read')
+    const observed = firstRead
     const journal = await reads(id)
     return {
       ...journal,
       operationWindow: async (anchors, options) => {
         const window = await journal.operationWindow(anchors, options)
-        windowRead.resolve()
+        observed.resolve()
         return window
       }
     }
   })
-  // Ending a wait mid-read cuts the read short (`unproven`), so each exit waits until the read has
-  // landed. Racing the pending wait keeps an early exit a failed assertion instead of a hang.
-  const readLanded = async (pending: Promise<unknown>): Promise<void> => {
-    await Promise.race([windowRead.promise, pending])
-    windowRead = Promise.withResolvers<void>()
+  const waitForFirstRead = (waiting: Promise<AgentWaitResult>) =>
+    Promise.race([
+      firstRead.promise,
+      waiting.then((verdict) => {
+        throw new Error(`wait exited before reading the queued send: ${JSON.stringify(verdict)}`)
+      })
+    ])
+
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  try {
+    const waiting = agentWait(REQUEST_A, 30)
+    await waitForFirstRead(waiting)
+    await vi.advanceTimersByTimeAsync(30)
+    expect(await waiting).toMatchObject({ status: 'timed_out', stage: 'queued' })
+    expect(order[0]).toBe('subscribe')
+    expect(live).toBe(0)
+
+    firstRead = Promise.withResolvers<void>()
+    const controller = new AbortController()
+    const aborted = dispatch(
+      'agent.wait',
+      { requestId: REQUEST_A, timeoutMs: 60_000 },
+      {},
+      { signal: controller.signal }
+    ).then(resultOf<AgentWaitResult>)
+    await waitForFirstRead(aborted)
+    expect(live).toBe(2)
+    controller.abort()
+    expect((await aborted).status).toBe('timed_out')
+    expect(live).toBe(0)
+
+    journalReads.mockRejectedValueOnce(new Error('journal unreadable'))
+    expect(await agentWait(REQUEST_A, 30)).toMatchObject({ status: 'unproven', reason: 'unread' })
+    expect(live).toBe(0)
+  } finally {
+    vi.useRealTimers()
   }
 
-  // Timeout. The clock stands still until the read has landed, so a slow runner can't let the
-  // deadline abort the read first.
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-  const timedOut = agentWait(REQUEST_A, 30)
-  await readLanded(timedOut)
-  await vi.advanceTimersByTimeAsync(30)
-  expect((await timedOut).status).toBe('timed_out')
-  vi.useRealTimers()
-  expect(order[0]).toBe('subscribe')
-  expect(live).toBe(0)
-
-  // Abort: the client went away.
-  const controller = new AbortController()
-  const aborted = dispatch(
-    'agent.wait',
-    { requestId: REQUEST_A, timeoutMs: 60_000 },
-    {},
-    { signal: controller.signal }
-  )
-  await readLanded(aborted)
-  expect(live).toBe(2)
-  controller.abort()
-  expect(resultOf<AgentWaitResult>(await aborted).status).toBe('timed_out')
-  expect(live).toBe(0)
-
-  // Error: the journal can't be read. The long deadline means only the failed read can end it.
-  journalReads.mockRejectedValueOnce(new Error('journal unreadable'))
-  expect(await agentWait(REQUEST_A, 60_000)).toMatchObject({
-    status: 'unproven',
-    reason: 'unread'
-  })
-  expect(live).toBe(0)
-
-  // Done: answered as soon as the read lands, so the long deadline is never reached.
+  // Done: the journal already proves the queued send completed.
   await writeTurn(current, person, 'person-turn', 'completed', 'success')
   const handoff = await handoffOf(current, sent.chat.operationId)
   await current.settleAccepted(handoff, 'queued-turn')
   await writeTurn(current, handoff, 'queued-turn', 'completed', 'success')
-  expect((await agentWait(REQUEST_A, 60_000)).status).toBe('done')
+  expect((await agentWait(REQUEST_A)).status).toBe('done')
   expect(live).toBe(0)
 
   // The server bounds the wait.
@@ -816,7 +816,7 @@ it('preserves local short-RPC connection headroom and aborts queued receipt read
 })
 
 it('returns within the deadline under reader contention and propagates abort into host.currentWork', async () => {
-  const { send, dispatch, rig: current } = await start()
+  const { send, agentWait, dispatch, rig: current } = await start()
   const sent = receiptOf(await send(REQUEST_A, 'contended running turn'))
   await eventually(async () =>
     expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
@@ -836,9 +836,7 @@ it('returns within the deadline under reader contention and propagates abort int
     }
     return new Promise(() => {})
   })
-  const timedOut = resultOf<AgentWaitResult>(
-    await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 120 })
-  )
+  const timedOut = await agentWait(REQUEST_A)
   expect(timedOut).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
   expect(readCalls).toBe(1)
   readsSpy.mockRestore()

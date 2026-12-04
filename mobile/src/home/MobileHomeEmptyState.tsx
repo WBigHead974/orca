@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { SheetPrimaryButton } from '../components/sheets/SheetPrimaryButton'
 import { SheetSecondaryButton } from '../components/sheets/SheetSecondaryButton'
-import { TextInputModal } from '../components/sheets/TextInputModal'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { PairingCodeInputModal } from '../pairing/PairingCodeInputModal'
 import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { MobileHomeAppMoveBanner } from './MobileHomeAppMoveBanner'
@@ -52,17 +52,8 @@ export function MobileHomeEmptyState(props: {
           onPress={() => setPasting(true)}
         />
       </View>
-      <TextInputModal
+      <PairingCodeInputModal
         visible={pasting}
-        title={t('app.pairScan.pasteCodeTitle', 'Paste pairing code')}
-        message={t(
-          'app.pairScan.pasteCodeMessage',
-          'Copy the code shown under the QR on your computer.'
-        )}
-        placeholder={t(
-          'app.pairScan.pasteCodePlaceholder',
-          'orca://pair?code=... or paste the code'
-        )}
         onSubmit={(code) => {
           setPasting(false)
           props.onPasteCode(code)

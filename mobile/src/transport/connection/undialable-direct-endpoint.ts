@@ -1,14 +1,23 @@
 import { abortSignalReason } from '../../../../src/shared/concurrency/abort-signal-reason'
 import { isLinkLocalEndpoint } from '../../../../src/shared/network/link-local-address'
+import { classifyRemotePairingHostname } from '../../../../src/shared/remote-runtime/pairing/remote-pairing-address'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import type { RpcClient } from '../rpc/rpc-client-contract'
 import type { ConnectionState } from './connection-state'
 
-// Older desktops could advertise an idle adapter's 169.254/fe80 address. It can never answer, so a
-// relay-paired host skips it instead of redialing it on every reconnect; relay-less hosts keep
-// dialing because the direct session is their only route to relay credentials.
+// Relay offers can use loopback as a placeholder or carry an unusable address from an idle adapter.
 export function skipsDirectEndpoint(host: Pick<HostProfile, 'endpoint' | 'relay'>): boolean {
-  return host.relay !== undefined && isLinkLocalEndpoint(host.endpoint)
+  if (!host.relay) {
+    return false
+  }
+  try {
+    return (
+      classifyRemotePairingHostname(new URL(host.endpoint).hostname) === 'loopback' ||
+      isLinkLocalEndpoint(host.endpoint)
+    )
+  } catch {
+    return true
+  }
 }
 
 /**

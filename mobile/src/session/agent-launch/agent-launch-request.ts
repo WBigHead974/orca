@@ -4,6 +4,7 @@
 import {
   isAgentLaunchChatFallback,
   isAgentLaunchModeReceipt,
+  isAgentLaunchResult,
   withoutReservedAgentCreateFields,
   type AgentLaunchPlacement,
   type AgentLaunchPrompt,
@@ -14,6 +15,9 @@ import {
   AGENT_LAUNCH_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY
 } from '../../../../src/shared/agent-launch/contracts/agent-launch-runtime-capability'
+import { structuredAgentSessionTabId } from '../../../../src/shared/agent-session/view/chat-pane-address'
+import { parsePaneKey } from '../../../../src/shared/workspace-layout/stable-pane-id'
+import { HOST_TERMINAL_SURFACE_SEPARATOR } from '../../../../src/shared/workspace-layout/terminal-surface-id'
 import type { TuiAgent } from '../../../../src/shared/agent-launch/catalog/tui-agent'
 import type { RpcSendParams } from '../../../../src/shared/rpc-contract/rpc-send-params'
 import type { WorkspaceCreateParams } from '../../new-workspace/creation/workspace-create-params'
@@ -42,20 +46,40 @@ export function readAgentLaunchSupport(
 export type WorktreeCreateAgentLaunch = {
   agent: TuiAgent
   supported: AgentLaunchSupport | false | Promise<AgentLaunchSupport | false>
+  prompt?: AgentLaunchPrompt
+  nativeChatDefault?: true
+}
+
+export function workItemAgentLaunch(
+  create: WorkspaceCreateParams,
+  supported: WorktreeCreateAgentLaunch['supported']
+): WorktreeCreateAgentLaunch | undefined {
+  if (!create.createdWithAgent || !create.startupDraft) {
+    return undefined
+  }
+  return {
+    agent: create.createdWithAgent,
+    supported,
+    nativeChatDefault: true,
+    prompt: { text: create.startupDraft, delivery: 'draft' }
+  }
 }
 
 export type AgentLaunchCreateOutcome = {
   worktreeId: AgentLaunchResult['worktreeId']
   warning?: string
+  draftTabId?: string
 }
 
 export function agentLaunchCreateParams(
-  agent: TuiAgent,
+  launch: Pick<WorktreeCreateAgentLaunch, 'agent' | 'nativeChatDefault' | 'prompt'>,
   create: WorkspaceCreateParams,
   operationId?: string | null
 ): RpcSendParams<'agent.launch'> {
   return {
-    agent,
+    agent: launch.agent,
+    ...(launch.nativeChatDefault ? { nativeChatDefault: true } : {}),
+    ...(launch.prompt ? { prompt: launch.prompt } : {}),
     ...(operationId ? { operationId } : {}),
     target: { kind: 'create-worktree', create: withoutReservedAgentCreateFields(create) }
   }
@@ -106,7 +130,24 @@ export function readAgentLaunchCreateOutcome(result: unknown): AgentLaunchCreate
     return null
   }
   const warning = readAgentLaunchNotice(result)
-  return { worktreeId, ...(warning ? { warning } : {}) }
+  const draftTabId = readLaunchDraftTabId(result)
+  return { worktreeId, ...(warning ? { warning } : {}), ...(draftTabId ? { draftTabId } : {}) }
+}
+
+function readLaunchDraftTabId(result: unknown): string | undefined {
+  if (
+    !isAgentLaunchResult(result) ||
+    result.prompt?.delivery !== 'draft' ||
+    result.prompt.outcome !== 'not-delivered'
+  ) {
+    return undefined
+  }
+  const { outcome } = result
+  if (outcome.kind === 'structured') {
+    return outcome.tabId || structuredAgentSessionTabId(outcome.sessionId)
+  }
+  const pane = outcome.paneKey ? parsePaneKey(outcome.paneKey) : null
+  return pane ? `${pane.tabId}${HOST_TERMINAL_SURFACE_SEPARATOR}${pane.leafId}` : undefined
 }
 
 /** The launch reply's warning plus, when a chat-capable agent fell back to a terminal, the host's reason. */

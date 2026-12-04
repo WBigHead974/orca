@@ -66,6 +66,8 @@ export type NewWorktreeModalProps = {
     executionHost?: ExecutionHostId
   ) => void
   onClose: () => void
+  /** Route-backed drawers replace themselves in onCreated. */
+  closeOnCreate?: boolean
   folderLaunch?: NewWorktreeFolderLaunch
 }
 

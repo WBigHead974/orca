@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { Alert } from 'react-native'
 import { ConnectionDiagnosticsView } from './connection-diagnostics-view'
 import {
   diagnoseConnection,
@@ -15,6 +16,7 @@ import type {
   MobileConnectionDiagnosticPath
 } from './connection/connection-log-types'
 import type { ConnectionState } from '../transport/connection/connection-state'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
 export function ConnectionDiagnosticsScreen({
   device,
@@ -42,6 +44,7 @@ export function ConnectionDiagnosticsScreen({
   hosts?: readonly { id: string; name: string }[]
   onSelectHost?: (hostId: string) => void
 }) {
+  const t = useMobileTranslation()
   const [copiedScope, setCopiedScope] = useState<{ hostId: string | null } | null>(null)
   const [submissionStates, setSubmissionStates] = useState<DiagnosticsSubmissionStates>({})
 
@@ -59,17 +62,22 @@ export function ConnectionDiagnosticsScreen({
     if (!device) {
       return
     }
-    const { report } = await device.report()
-    await writeClipboard(report)
+    try {
+      const { report } = await device.report()
+      await writeClipboard(report)
+    } catch {
+      Alert.alert(t('components.sourceCopyButton.couldNotCopy', "Couldn't copy"))
+      return
+    }
     setCopiedScope({ hostId })
     setTimeout(
       () => setCopiedScope((current) => (current?.hostId === hostId ? null : current)),
       2000
     )
-  }, [device, hostId, writeClipboard])
+  }, [device, hostId, t, writeClipboard])
 
   const sendDiagnostics = useCallback(async () => {
-    if (!device || !hostId || !submissionKey || submissionState === 'sending') {
+    if (!device?.submit || !hostId || !submissionKey || submissionState === 'sending') {
       return
     }
     const startedKey = submissionKey
@@ -100,7 +108,7 @@ export function ConnectionDiagnosticsScreen({
       copied={copied}
       copyDiagnostics={copyDiagnostics}
       submissionState={submissionState}
-      sendDiagnostics={sendDiagnostics}
+      sendDiagnostics={device?.submit ? sendDiagnostics : undefined}
       onBack={onBack}
       hosts={hosts}
       selectedHostId={hostId}

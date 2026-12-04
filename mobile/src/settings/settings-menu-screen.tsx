@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
-import { useRouter } from 'expo-router'
+import { useState, type ReactNode } from 'react'
 import { MobileSettingsSection } from './mobile-settings-menu'
-import { mobileSettingsMenuGroups } from './mobile-settings-menu-items'
-import { SettingsScreen } from './settings-screen-frame'
+import {
+  mobileSettingsMenuGroups,
+  type MobileSettingsCapabilities
+} from './mobile-settings-menu-items'
+import { SettingsNote, SettingsScreen } from './settings-screen-frame'
 import { appearanceOptions } from './appearance-settings-screen'
 import { useMobileAppearancePreference } from '../theme/mobile-appearance'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -12,35 +14,46 @@ export default function SettingsMenuScreen({
   onBack,
   openExternal,
   aboutValue,
+  capabilities,
   children
 }: {
   push: (route: string) => void
-  onBack?: () => void
-  openExternal: (url: string) => Promise<unknown>
+  onBack: () => void
+  openExternal: (url: string) => Promise<boolean>
   /** About's row value: the installed version, or that an update is out. */
   aboutValue?: string
+  capabilities?: MobileSettingsCapabilities
   /** Notices that need the user, between the surfaces and help. */
   children?: ReactNode
 }) {
   const t = useMobileTranslation()
-  const router = useRouter()
   const preference = useMobileAppearancePreference()
+  const [linkFailed, setLinkFailed] = useState(false)
   const [looks, surfaces, help] = mobileSettingsMenuGroups({
     push,
-    openExternal: (url) => void openExternal(url),
+    openExternal: (url) => {
+      setLinkFailed(false)
+      void openExternal(url).then(
+        (opened) => setLinkFailed(!opened),
+        () => setLinkFailed(true)
+      )
+    },
     appearanceValue: appearanceOptions(t).find((option) => option.value === preference)?.label,
     aboutValue,
+    capabilities,
     t
   })
   return (
-    <SettingsScreen
-      title={t('common.settings', 'Settings')}
-      onBack={onBack ?? (() => router.back())}
-    >
+    <SettingsScreen title={t('common.settings', 'Settings')} onBack={onBack}>
       <MobileSettingsSection first items={looks} />
       <MobileSettingsSection items={surfaces} />
       {children}
       <MobileSettingsSection items={help} />
+      {linkFailed && (
+        <SettingsNote error>
+          {t('settings.aboutScreen.openLinkFailed', 'Could not open the link. Try again.')}
+        </SettingsNote>
+      )}
     </SettingsScreen>
   )
 }

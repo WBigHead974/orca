@@ -34,7 +34,7 @@ import { useRefreshHostClient } from '../src/transport/connection/host-client-ho
 import { spacing, pressedStyle } from '../src/theme/mobile-theme'
 import { useThemedStyles } from '../src/theme/themed-styles'
 import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
-import { TextInputModal } from '../src/components/sheets/TextInputModal'
+import { PairingCodeInputModal } from '../src/pairing/PairingCodeInputModal'
 import { NavBar } from '../src/components/nav-bar/NavBar'
 import { NavBarButton } from '../src/components/nav-bar/NavBarButton'
 import { MobileStateView } from '../src/components/feedback/MobileStateView'
@@ -229,7 +229,7 @@ export default function PairScanScreen() {
         return
       }
       // Re-pair reuses host id; close cached client so it reloads the persisted endpoint/relay (STA-1840).
-      refreshHostClient(hostId)
+      void refreshHostClient(hostId)
       setPaired(true)
       triggerSuccess()
       const [onboardingSteps] = await Promise.all([
@@ -387,17 +387,8 @@ export default function PairScanScreen() {
         title={status === 'scanning' ? t('app.pairScan.scanCode', 'Scan code') : undefined}
       />
       {body}
-      <TextInputModal
+      <PairingCodeInputModal
         visible={pasteVisible}
-        title={t('app.pairScan.pasteCodeTitle', 'Paste pairing code')}
-        message={t(
-          'app.pairScan.pasteCodeMessage',
-          'Copy the code shown under the QR on your computer.'
-        )}
-        placeholder={t(
-          'app.pairScan.pasteCodePlaceholder',
-          'orca://pair?code=... or paste the code'
-        )}
         onSubmit={handlePasteSubmit}
         onCancel={() => setPasteVisible(false)}
       />

@@ -8992,5 +8992,48 @@
     "hostUnavailable": "That computer isn’t reachable",
     "cloneAccessFailed": "Couldn’t find this repository, or it’s private. Sign in to {{service}} on {{host}} and retry.",
     "cloneFailedLine": "Couldn’t clone {{name}}."
+  },
+  "harmony": {
+    "attentionWidget": {
+      "settings": "Needs You widget",
+      "showNames": "Show workspace and session names",
+      "privacy": "Names can appear outside Orca when this is on. The widget updates while Orca is open and connected.",
+      "title": "Needs you",
+      "checking": "Checking the session…",
+      "sessionUnavailable": "This session is unavailable or no longer needs you.",
+      "pair": "Pair a computer",
+      "refresh": "Refresh status",
+      "empty": "No sessions need you."
+    },
+    "shell": {
+      "screenUnavailable": "This screen is unavailable on HarmonyOS.",
+      "noPairedComputers": "No paired computers are available.",
+      "loadComputersFailed": "Could not load paired computers."
+    },
+    "workspace": {
+      "title": "Orca workspaces",
+      "opening": "Opening workspaces…",
+      "openFailed": "Workspaces could not open. Try again."
+    },
+    "connection": {
+      "phoneUpdate": "Update Orca on this phone to connect.",
+      "hostUpdate": "Update Orca on the paired host to connect.",
+      "pairingRefused": "Pairing was refused. Create a new mobile pairing link.",
+      "unreachable": "Could not reach the Orca host. Check the address and network, then retry.",
+      "invalidLink": "Enter an Orca mobile pairing link.",
+      "invalidDirectAddress": "Use a pairing link with a reachable direct address.",
+      "relayUnreachable": "Could not pair through Orca Relay. Check that Orca is running on the computer and show a new pairing code.",
+      "saveFailed": "Could not save the pairing on this device.",
+      "readFailed": "Could not read the saved pairing.",
+      "failed": "Orca could not connect to the computer."
+    },
+    "startup": {
+      "loading": "Loading…",
+      "clearLegacy": "Clear saved pairing",
+      "clearLegacyTitle": "Clear saved pairing?",
+      "clearLegacyMessage": "You’ll need a new mobile pairing link to reconnect this computer.",
+      "clearLegacyFailed": "Could not clear the saved pairing. Try again.",
+      "legacyBlocked": "Could not import the saved pairing."
+    }
   }
 }
