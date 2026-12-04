@@ -125,20 +125,28 @@ export function listUnitTestFiles() {
 }
 
 // Match Vitest's case-insensitive path substrings, also stripping :line so the scan never misses selected tests.
-export function matchesRunFilter(file, filters) {
-  const testFile = file.toLowerCase()
-  const absolute = resolve(root, file).replaceAll('\\', '/')
-  return filters.some((raw) =>
-    [raw, raw.replace(/(?::\d+)+$/, '')].some((filter) => {
+export function createRunFilterMatcher(filters) {
+  const cwd = process.cwd()
+  const variants = [...new Set(filters.flatMap((raw) => [raw, raw.replace(/(?::\d+)+$/, '')]))].map(
+    (filter) => {
       const slashed = filter.replaceAll('\\', '/')
-      const relativePath = relative(process.cwd(), filter).replaceAll('\\', '/')
-      return (
-        (isAbsolute(filter) && absolute.startsWith(slashed)) ||
-        testFile.includes(slashed.toLowerCase()) ||
-        testFile.includes(relativePath.toLowerCase())
-      )
-    })
+      return {
+        absolutePrefix: isAbsolute(filter) ? slashed : null,
+        substring: slashed.toLowerCase(),
+        relative: relative(cwd, filter).replaceAll('\\', '/').toLowerCase()
+      }
+    }
   )
+  return (file) => {
+    const testFile = file.toLowerCase()
+    const absolute = resolve(root, file).replaceAll('\\', '/')
+    return variants.some(
+      ({ absolutePrefix, substring, relative }) =>
+        (absolutePrefix !== null && absolute.startsWith(absolutePrefix)) ||
+        testFile.includes(substring) ||
+        testFile.includes(relative)
+    )
+  }
 }
 
 // Classify direct SQLite/harness imports only among tests the CLI filters can select.
@@ -152,9 +160,7 @@ export function findSqliteRuntimeTests({ filters } = {}) {
   const candidates = listUnitTestFiles()
   const files = {}
   let changed = false
-  for (const path of scoped
-    ? candidates.filter((file) => matchesRunFilter(file, filters))
-    : candidates) {
+  for (const path of scoped ? candidates.filter(createRunFilterMatcher(filters)) : candidates) {
     const { mtimeMs, size } = statSync(resolve(root, path))
     const entry = cached[path]
     if (
