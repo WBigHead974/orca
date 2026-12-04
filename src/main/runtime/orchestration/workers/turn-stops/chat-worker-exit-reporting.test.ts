@@ -11,11 +11,13 @@ import { setStructuredAgentSessionHost } from '../../../../native-chat/agent-ses
 import { recordingStructuredAgentSessionLogger } from '../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-logger.test-fixture'
 import {
   HOST_TEST_LOCATION,
-  HOST_TEST_NOW as NOW
+  HOST_TEST_NOW as NOW,
+  hostTestOperationId
 } from '../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
 import { eventually } from '../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import {
   createQueuedMessageTestRig,
+  QUEUED_RIG_CALLER,
   type QueuedMessageTestRig
 } from '../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import { projectWorkerFleet } from '../../../rpc/methods/orchestration/worker/fleet/worker-list-projection'
@@ -397,8 +399,27 @@ it('wakes on a proven exit when the journal detail read fails and leaves an expl
   expect(await worker.readReports()).toMatchObject([
     { turnOutcome: 'interruption', dispatchId: worker.dispatch.id }
   ])
-  await worker.resume()
-  await worker.lifetime.stopAgent(SESSION, { recorded: 'user-stop' })
+  const { fence } = await worker.resume()
+  const { host, envelope } = worker.current
+  const { serialize, sessions } = host.collaboratorsForTests()
+  await eventually(async () => expect((await host.currentWork(SESSION))?.working()).toBe(true))
+  expect(
+    await host.cancel(QUEUED_RIG_CALLER, {
+      envelope: {
+        ...envelope({}, 'agentSession.cancel', hostTestOperationId()),
+        expectedRuntimeFence: fence
+      }
+    })
+  ).toMatchObject({ ok: true, value: { cancelled: true } })
+  const session = await serialize(SESSION, async () => sessions.get(SESSION))
+  expect(session?.lastEndedChild).toMatchObject({ cause: 'user-stop', fence, rootGone: true })
+  expect(await session?.journal.stopMarks.latest()).toMatchObject({
+    event: { reason: 'user-stop' }
+  })
+  expect(worker.record().lease).toMatchObject({
+    claimStatus: 'released',
+    deathEvidence: { kind: 'exit-observed', ownerFence: fence }
+  })
   expect(worker.project()).toMatchObject({
     liveness: { verdict: 'exited' },
     attention: { requiresAction: false },
