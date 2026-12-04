@@ -89,9 +89,9 @@ function changesOnlyStaticImportPaths(root, base, file) {
 }
 
 // Scope enforcement to changed files so unrelated merges cannot invalidate every PR's baseline.
-export function listChangedFiles(root = process.cwd()) {
+function changedFileScope(root) {
   if (process.env.ORCA_FLAKY_TEST_RATCHET_ALL === '1') {
-    return null
+    return undefined
   }
   let base
   try {
@@ -102,29 +102,30 @@ export function listChangedFiles(root = process.cwd()) {
     try {
       base = resolvePullRequestDiffBase(root, undefined)
     } catch {
-      return null
+      return undefined
     }
   }
   if (!base) {
-    return null
-  }
-  const entries = git(root, ['diff', '--name-status', '--no-renames', '-z', base]).split('\0')
-  const changed = new Set()
-  for (let index = 0; index + 1 < entries.length; index += 2) {
-    const status = entries[index]
-    const file = entries[index + 1]
-    if (status !== 'M' || !changesOnlyStaticImportPaths(root, base, file)) {
-      changed.add(file)
-    }
-  }
-  return changed
-}
-
-export function changedFileScope(changed) {
-  if (!changed) {
     return undefined
   }
-  return (key) => changed.has(key.slice(key.indexOf(':') + 1))
+  const entries = git(root, ['diff', '--name-status', '--no-renames', '-z', base]).split('\0')
+  const statuses = new Map()
+  for (let index = 0; index + 1 < entries.length; index += 2) {
+    statuses.set(entries[index + 1], entries[index])
+  }
+  const importOnly = new Map()
+  return (key) => {
+    const file = key.slice(key.indexOf(':') + 1)
+    const status = statuses.get(file)
+    if (status !== 'M') {
+      return status !== undefined
+    }
+    // Read historical source only when the file has a finding or a baseline allowance.
+    if (!importOnly.has(file)) {
+      importOnly.set(file, changesOnlyStaticImportPaths(root, base, file))
+    }
+    return !importOnly.get(file)
+  }
 }
 
 export function main(root = process.cwd(), arg = undefined, matches = undefined) {
@@ -134,7 +135,7 @@ export function main(root = process.cwd(), arg = undefined, matches = undefined)
       baselinePath: BASELINE_PATH,
       header: HEADER,
       collect: (dir) => collectFlakyTestPatternCounts(dir, matches),
-      scope: (dir) => changedFileScope(listChangedFiles(dir)),
+      scope: changedFileScope,
       unit: 'flaky-test finding(s)',
       fix: [
         'Wait on the condition (expect.poll, vi.waitFor, locator assertions) instead of sleeping or',
