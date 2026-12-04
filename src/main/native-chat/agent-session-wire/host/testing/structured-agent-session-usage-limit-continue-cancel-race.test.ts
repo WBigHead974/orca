@@ -25,6 +25,7 @@ async function dueChat() {
   let clock = NOW
   rig = await createQueuedMessageTestRig({
     now: () => clock,
+    restartable: true,
     usageLimitAutoContinue: {
       isEnabled: () => true,
       isWorkspaceAsleep: () => false,
@@ -48,8 +49,7 @@ async function dueChat() {
   expect(await host.readUsageLimitContinue(SESSION)).toMatchObject({ state: 'scheduled' })
   return {
     host,
-    continuations: async () =>
-      (await journal.reads.pendingSubmissions()).map(({ origin }) => origin),
+    continuations: () => journal.reads.pendingSubmissions(),
     // As the card's Continue sends it: the continue message, naming the cut's turn.
     clickContinue: () => {
       const body = hostTestMessage(NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE)
@@ -107,9 +107,13 @@ it('continues once when Continue and cancel land while the sweep continues the c
     value: { ok: false, refusal: { details: { reason: 'continuationSuperseded' } } }
   })
   expect(cancelled).toMatchObject({ status: 'fulfilled' })
-  expect(await continuations()).toEqual(['host'])
+  await eventually(async () => {
+    expect(await continuations()).toMatchObject([
+      { origin: 'host', handedOverAt: expect.any(Number) }
+    ])
+  })
   await host.usageLimitContinue.tick()
-  expect(await continuations()).toEqual(['host'])
+  expect((await continuations()).map(({ origin }) => origin)).toEqual(['host'])
 })
 
 it('still continues by the person when cancel lands first and the sweep races the Continue', async () => {
@@ -124,7 +128,11 @@ it('still continues by the person when cancel lands first and the sweep races th
   expect(cancelled).toMatchObject({ status: 'fulfilled' })
   // The cancel stops only the automatic continue, never the person's own.
   expect(sent).toMatchObject({ status: 'fulfilled', value: { ok: true } })
-  expect(await continuations()).toEqual(['client'])
+  await eventually(async () => {
+    expect(await continuations()).toMatchObject([
+      { origin: 'client', handedOverAt: expect.any(Number) }
+    ])
+  })
   await host.usageLimitContinue.tick()
-  expect(await continuations()).toEqual(['client'])
+  expect((await continuations()).map(({ origin }) => origin)).toEqual(['client'])
 })
