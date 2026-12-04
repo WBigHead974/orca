@@ -12,7 +12,7 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -698,16 +698,14 @@ describe('worktree removal against the real Git binary', () => {
     'unregisters a dead worktree whose admin gitdir uses a relative backlink path',
     async () => {
       const relativeWorktree = join(workspaceRoot, 'repo', 'relative-feature')
-      await git(['config', 'worktree.useRelativePaths', 'true'], repoPath)
+      const marker = join(relativeWorktree, '.git')
       await git(['worktree', 'add', '-q', relativeWorktree, '-b', 'relative-feature'], repoPath)
-      const adminPath = (await readFile(join(relativeWorktree, '.git'), 'utf8'))
-        .trim()
-        .replace(/^gitdir: /, '')
-      const resolvedAdmin = join(relativeWorktree, adminPath)
-      const rawBacklink = (await readFile(join(resolvedAdmin, 'gitdir'), 'utf8')).trim()
-      expect(rawBacklink.startsWith('..')).toBe(true)
+      const adminPath = (await readFile(marker, 'utf8')).trim().replace(/^gitdir: /, '')
+      const resolvedAdmin = resolve(relativeWorktree, adminPath)
+      // Older Git versions create absolute backlinks.
+      await writeFile(join(resolvedAdmin, 'gitdir'), `${relative(resolvedAdmin, marker)}\n`)
 
-      await unlink(join(relativeWorktree, '.git'))
+      await unlink(marker)
       await writeFile(join(relativeWorktree, 'keep.txt'), 'relative keep\n')
 
       await expect(
