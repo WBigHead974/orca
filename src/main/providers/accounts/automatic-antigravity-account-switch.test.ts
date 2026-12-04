@@ -540,6 +540,10 @@ it.runIf(exchangeSupported)(
         expect(adapter.agyQuotaLaunch(HOST_TEST_SESSION, cut.fence, cut.turnItemId)).toMatchObject({
           modelId: MODEL
         })
+        expect(rig.store.getRecord(HOST_TEST_SESSION)?.lastTurn).toMatchObject({
+          state: 'settled',
+          prompt: 'Reach quota.'
+        })
       })
       await host.usageLimitContinue.tick()
       expect(await accounts.native()).toBe(DESTINATION)
