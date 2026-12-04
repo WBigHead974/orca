@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { DaemonClient } from '../../../../daemon/transport/client/daemon-client'
 import { DaemonClientListeners } from '../../../../daemon/transport/client/daemon-client-listener-registry'
 import type { ProviderRelayInfo } from '../../../../daemon/protocol/daemon-provider-relay-protocol'
@@ -102,14 +102,28 @@ const chat = (lastRunPlacement?: unknown) => ({
 })
 
 /** A running agent that carries its spawn token, as a relayed agent does. */
-function liveAgent() {
-  const agent = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], {
-    env: { ...process.env, [ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV]: 'kept-agent-token' }
-  })
+async function liveAgent() {
+  const agent = spawn(
+    process.execPath,
+    ['-e', 'process.stdin.resume(); process.stdout.write("ready")'],
+    { env: { ...process.env, [ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV]: 'kept-agent-token' } }
+  )
+  const exited = once(agent, 'exit')
+  const stop = async () => {
+    agent.kill('SIGKILL')
+    await exited
+  }
+  onTestFinished(stop)
   if (agent.pid === undefined) {
     throw new Error('no child pid')
   }
-  return { pid: agent.pid, agent }
+  // The PID can be published before the new process has installed its spawn token.
+  const ready = await Promise.race([
+    once(agent.stdout, 'data').then(([chunk]) => String(chunk)),
+    exited.then(([code, signal]) => `child exited before ready (${code ?? signal})`)
+  ])
+  expect(ready).toBe('ready')
+  return { pid: agent.pid, stop }
 }
 
 function exitedPid(): number {
@@ -177,20 +191,20 @@ it.skipIf(process.platform === 'win32')(
     let answers = false
     const relays = await fresh([daemon(INSTANCE, () => (answers ? [relay('r-1')] : 'busy'))])
     // Its agent still runs, so a refused listing can't end the run.
-    const { pid, agent } = liveAgent()
+    const { pid, stop } = await liveAgent()
     const record = chat(relayed(process.pid, pid))
     expect(await relays.providerRelayRunLiveness(record)).toBe('unknown')
     expect(relays.providerRelayKeptFromLastRun(SESSION)).toBe(true)
     answers = true
     expect(await relays.providerRelayRunLiveness(record, { fresh: true })).toBe('kept')
-    agent.kill('SIGKILL')
+    await stop()
   }
 )
 
 it.skipIf(process.platform !== 'linux')(
   'concurrent asks for one kept agent never lose the spawn token it carries',
   async () => {
-    const { pid, agent } = liveAgent()
+    const { pid, stop } = await liveAgent()
     const relays = await fresh([daemon(INSTANCE, () => [{ ...relay('r-1'), pid }])])
     const record = chat(relayed(process.pid, pid))
     // One ask is still reading the token back when the other answers kept.
@@ -203,7 +217,7 @@ it.skipIf(process.platform !== 'linux')(
     expect(relays.keptProviderRelaySpawnToken(SESSION)).toBe('kept-agent-token')
     expect(await relays.providerRelayRunLiveness(record, { fresh: true })).toBe('kept')
     expect(relays.keptProviderRelaySpawnToken(SESSION)).toBe('kept-agent-token')
-    agent.kill('SIGKILL')
+    await stop()
   }
 )
 
@@ -212,7 +226,7 @@ it.skipIf(process.platform === 'win32')(
   async () => {
     // No client speaks for this start: its endpoint may be gone while the daemon still runs.
     const relays = await fresh([daemon('daemon-start-b', () => [])])
-    const { pid, agent } = liveAgent()
+    const { pid, stop } = await liveAgent()
     // Its agent still runs (its own token reads back): it may still write.
     expect(await relays.providerRelayRunLiveness(chat(relayed(exitedPid(), pid)))).toBe('unknown')
     // Its daemon still runs (same pid and start time), though its agent is gone: it may hold the run.
@@ -224,7 +238,7 @@ it.skipIf(process.platform === 'win32')(
     }
     expect(startedAtMs).not.toBeNull()
     expect(await relays.providerRelayRunLiveness(chat(daemonAlive))).toBe('unknown')
-    agent.kill('SIGKILL')
+    await stop()
     const goneRun = relayed(exitedPid(), exitedPid(), 'daemon-start-gone')
     expect(await relays.providerRelayRunLiveness(chat(goneRun))).toBe('gone')
   }
@@ -272,7 +286,7 @@ it('owner release keeps the run placement; only the next run replaces it', async
 it.skipIf(process.platform === 'win32')(
   'a send to a chat held as unknown settles its gone run once, at the current fence, then starts fresh',
   async () => {
-    const { pid, agent } = liveAgent()
+    const { pid, stop } = await liveAgent()
     // No client speaks for the run's daemon start, which is gone; its agent outlives it a while.
     const relays = await fresh([daemon('daemon-start-b', () => [])])
     const record = chat(relayed(exitedPid(), pid))
@@ -303,9 +317,7 @@ it.skipIf(process.platform === 'win32')(
       )
     await expect(launch()).rejects.toThrow('agent_kept_running_unreachable')
     expect(settle).not.toHaveBeenCalled()
-    const exited = once(agent, 'exit')
-    agent.kill('SIGKILL')
-    await exited
+    await stop()
     await expect(launch()).resolves.toBeNull()
     expect(settle).toHaveBeenCalledTimes(1)
     expect(settle).toHaveBeenCalledWith(SESSION, session, 4, 6)
