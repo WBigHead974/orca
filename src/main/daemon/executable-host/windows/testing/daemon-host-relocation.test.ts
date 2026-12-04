@@ -18,7 +18,13 @@ import type * as FsPromises from 'node:fs/promises'
 
 // Pass-through spies: count synchronous reads on main, streamed hash reads, and async readFile calls.
 const reads = vi.hoisted(
-  (): { sync: string[]; streamed: string[]; async: string[]; failRename: boolean } => ({
+  (): {
+    sync: string[]
+    streamed: string[]
+    async: string[]
+    failRename: boolean
+    afterWrite?: (path: string) => void
+  } => ({
     sync: [],
     streamed: [],
     async: [],
@@ -52,7 +58,11 @@ vi.mock('node:fs/promises', async (original) => {
     }
     return fsp.rename(...args)
   }
-  const spied = { readFile, rename }
+  const writeFile = async (...args: Parameters<typeof fsp.writeFile>) => {
+    await fsp.writeFile(...args)
+    reads.afterWrite?.(String(args[0]))
+  }
+  const spied = { readFile, rename, writeFile }
   return { ...fsp, ...spied, default: { ...fsp, ...spied } }
 })
 
@@ -338,25 +348,21 @@ describe('executeManifest mixed revisions', () => {
     for (const name of ['a.js', 'b.js', 'c.js']) {
       writeFileSync(join(codeDir, name), `revision-a ${name}`)
     }
-    let calls = 0
-    const isCode = (rel: string): boolean => {
-      calls += 1
-      // Calls 1-3 come from listing and 4-6 from copying; the copy of the third file starts only after another finished.
-      if (calls === 6) {
+    const staging = join(tempDir, 'mixed')
+    reads.afterWrite = (path) => {
+      if (path === join(staging, 'code', 'a.js')) {
         writeFileSync(join(codeDir, 'a.js'), 'revision-b, a longer a.js')
-        writeFileSync(join(codeDir, 'b.js'), 'revision-b, a longer b.js')
       }
-      return rel.startsWith('code/')
     }
-    await expect(
-      executeManifest(
-        [{ sourcePath: codeDir, destRel: 'code', kind: 'dir' }],
-        join(tempDir, 'mixed'),
-        {
-          isCode
-        }
-      )
-    ).rejects.toThrow('code changed while copying')
+    try {
+      await expect(
+        executeManifest([{ sourcePath: codeDir, destRel: 'code', kind: 'dir' }], staging, {
+          isCode: (rel) => rel.startsWith('code/')
+        })
+      ).rejects.toThrow('code changed while copying')
+    } finally {
+      delete reads.afterWrite
+    }
   })
 })
 
