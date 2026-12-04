@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AgentChildWorkView } from '../../../../../shared/agent-status/child-work/agent-status-child-work-view'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -355,12 +356,13 @@ it('keeps the agent when the journal moves under its work read, without holding 
   const chat = await idleClaudeChat()
   const idle = chat.child()
   const journal = chat.journal()
-  // Every early child-work read sees the journal move under it, as provider output streaming in does.
+  // Background status reads share the journal but must not consume the switch's injected writes.
+  const switching = new AsyncLocalStorage<boolean>()
   let moving = 20
   const work = journal.reads.work
   journal.reads.work = async (request) => {
     const answer = await work(request)
-    if (request.operation.kind === 'child-work' && moving > 0) {
+    if (switching.getStore() && request.operation.kind === 'child-work' && moving > 0) {
       moving -= 1
       await journal.appendItem(
         { provider: 'orca', clientMessageId: `streamed-${moving}` },
@@ -376,7 +378,8 @@ it('keeps the agent when the journal moves under its work read, without holding 
     return answer
   }
   chat.select('/homes/b')
-  await chat.moveChats()
+  await switching.run(true, () => chat.moveChats())
+  expect(moving).toBeLessThan(20)
   // Uncertain evidence keeps the agent; the check does not wait for the journal to settle.
   expect(chat.child()).toBe(idle)
   expect(chat.rig.closeSession).not.toHaveBeenCalled()
