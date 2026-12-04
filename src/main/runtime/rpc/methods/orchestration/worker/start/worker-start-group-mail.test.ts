@@ -57,6 +57,7 @@ it('delivers a reused chat question only to the group member that assigned it', 
     { id: HOST_TEST_LOCATION.workspaceId, repoId: 'repo' } as never
   )
   const groups = runtimeBotGroups(runtime)
+  const workerRecord = vi.spyOn(groups, 'recordWorker')
   const operationId = await current.workingSend()
   await current.settleAccepted(operationId, 'lead-turn')
   current.providerEvents().appendLifecycleBatch!(
@@ -159,6 +160,8 @@ it('delivers a reused chat question only to the group member that assigned it', 
     { ...ctx, orchestrationCaller: coordinator }
   )
   expect(result).toMatchObject({ state: 'ready' })
+  // Launch readiness does not wait for the group to record the Dispatch.
+  await workerRecord.mock.results[0]?.value
   await h.call(
     'orchestration.ask',
     { from: `orca_session_id:${WORKER}`, question: QUESTION, wait: false },
