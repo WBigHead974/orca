@@ -6,7 +6,8 @@ import type { MobileRelayEndpoint } from '../../../../src/shared/remote-runtime/
 import { connect } from '../rpc/direct-rpc-connect'
 import { MobileEndpointSupervisor } from './mobile-endpoint-supervisor'
 import { connectMobileRelayRpcSession } from '../relay/mobile-relay-rpc-session'
-import { resolveMobileRelayEndpoint } from '../relay/mobile-relay-resume-director'
+import { resolveRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/client/relay-director-resolve'
+import { fetchRelayDirector } from '../relay/relay-network'
 import {
   readMobileRelayCredentialBundle,
   writeMobileRelayCredentialBundle
@@ -180,7 +181,7 @@ function createSupervisor(
             deviceToken: host.deviceToken
           })
       }),
-    resolveRelay: resolveMobileRelayEndpoint,
+    resolveRelay: (input) => resolveRelayEndpoint({ ...input, fetchImpl: fetchRelayDirector }),
     readBundle: readMobileRelayCredentialBundle,
     writeBundle: writeMobileRelayCredentialBundle,
     setRelayRouting,

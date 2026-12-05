@@ -2,9 +2,11 @@ import type { StructuredAgentSessionMutationContext } from '../operations/struct
 import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
 import { StructuredAgentSessionUsageLimitContinue } from './structured-agent-session-usage-limit-continue'
+export { startStructuredAgentSessionIdleCompaction as startIdleCompaction } from './structured-agent-session-idle-compaction'
 import {
   readMigratedSavedUsageLimitCut,
   readSavedUsageLimitCut,
+  usageLimitContinueIdentity,
   type HostUsageLimitCut
 } from './structured-agent-session-usage-limit-chain'
 import {
@@ -16,41 +18,53 @@ import { structuredAgentSessionChildHasOpenWork } from '../termination/structure
 import { retainedStructuredAgentSessionWork } from '../delivery/structured-agent-session-outgrown-retirement'
 import { usageLimitCutLaunch } from './structured-agent-session-usage-limit-relaunch'
 import type { AutomaticAccountSwitchCut } from '../../../providers/accounts/automatic-account-switch'
-import type { OrderedAccountProvider } from '../../../../shared/agent-accounts/provider-account-order'
+import type { AutomaticAccountSwitchProvider } from '../../../../shared/settings/host-owned-settings'
 import type { UsageLimitContinueDeps } from './structured-agent-session-usage-limit-continue-deps'
 import { writeStructuredAgentSessionOrcaNote } from '../structured-agent-session-orca-note'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../../shared/agent-session/journal/agent-session-turn-notice'
+import { AutomaticSwitchRetries } from './structured-agent-session-switch-retries'
 
 export type UsageLimitSweepDeps = UsageLimitContinueDeps & {
   beginAccountSwitch?: ReturnType<typeof beginAccountSwitch>
+  switchRetries?: AutomaticSwitchRetries
 }
 function beginAccountSwitch(
   context: StructuredAgentSessionMutationContext,
   host: Pick<StructuredAgentSessionHost, 'deps' | 'conversation'>,
-  readLoadedCut: (id: string) => Promise<HostUsageLimitCut | null>
+  readLoadedCut: (id: string) => Promise<HostUsageLimitCut | null>,
+  retries: AutomaticSwitchRetries
 ) {
   const { store, usageLimitAutoContinue: auto, logger, journalDatabase } = context.deps
   const warn = (error: unknown) =>
     logger.warn('automatic account switch failed', { scope: 'usage-limit-continue', error })
-  return (running: () => boolean) => {
+  return (running: () => boolean, cancelling: (id: string, cut: HostUsageLimitCut) => boolean) => {
     const active = () => running() && auto?.isAccountSwitchingEnabled?.() === true
     if (!auto?.automaticSwitchAfter || !auto.switchAccountAfterLimit || !active()) {
       return
     }
     const after = {
       claude: auto.automaticSwitchAfter('claude'),
-      codex: auto.automaticSwitchAfter('codex')
+      codex: auto.automaticSwitchAfter('codex'),
+      antigravity: auto.automaticSwitchAfter('antigravity')
     }
-    if (!Number.isFinite(after.claude) && !Number.isFinite(after.codex)) {
+    if (!Object.values(after).some(Number.isFinite)) {
       return
     }
     const { switchAccountAfterLimit } = auto
-    const cuts: Record<OrderedAccountProvider, AutomaticAccountSwitchCut[]> = {
+    const cuts: Record<AutomaticAccountSwitchProvider, AutomaticAccountSwitchCut[]> = {
       claude: [],
-      codex: []
+      codex: [],
+      antigravity: []
     }
+    const agyQuotaLaunch = ({ id, cut }: AutomaticAccountSwitchCut) =>
+      cut.fence === undefined
+        ? undefined
+        : context.deps.adapter.agyQuotaLaunch?.(id, cut.fence, cut.turnItemId)
+    let agyCommit: AbortSignal | undefined
     const isCurrent = ({ id, record, cut }: AutomaticAccountSwitchCut) =>
       active() &&
+      !cancelling(id, cut) &&
+      (record.provider !== 'antigravity' || !agyCommit?.aborted) &&
       store.getRecord(id) === record &&
       isUsageLimitChatOpen(store, id) &&
       !cancelsCut(record.usageLimitContinueCancel, cut) &&
@@ -64,7 +78,9 @@ function beginAccountSwitch(
           turnEndedAt === undefined ||
           cut.fence === undefined ||
           !record ||
-          (record.provider !== 'claude' && record.provider !== 'codex') ||
+          (record.provider !== 'claude' &&
+            record.provider !== 'codex' &&
+            record.provider !== 'antigravity') ||
           record.location.executionHostId !== store.hostId ||
           record.location.wslDistro !== null ||
           turnEndedAt <= after[record.provider]
@@ -73,31 +89,87 @@ function beginAccountSwitch(
         }
         const { home } = usageLimitCutLaunch(record.launchedAccount, cut.fence)
         if (home) {
-          cuts[record.provider].push({ id, record, cut: { ...cut, turnEndedAt }, home })
+          const entry = { id, record, cut: { ...cut, turnEndedAt }, home }
+          if (isCurrent(entry)) {
+            cuts[record.provider].push(entry)
+          }
         }
       },
       apply: async () => {
-        for (const provider of ['claude', 'codex'] as const) {
-          if (!cuts[provider].length || !active()) {
+        for (const provider of ['claude', 'codex', 'antigravity'] as const) {
+          const currentAfter = auto.automaticSwitchAfter?.(provider) ?? Infinity
+          const candidates = cuts[provider].filter(
+            (candidate) => candidate.cut.turnEndedAt > currentAfter && isCurrent(candidate)
+          )
+          if (!candidates.length || !active()) {
+            retries.clear(provider)
             continue
           }
-          const moved = await switchAccountAfterLimit({
-            provider,
-            cuts: cuts[provider],
-            isCurrent,
-            commitAtCut: (trigger, run) =>
-              context.serialize(trigger.id, async () => {
+          const now = context.now()
+          let through = 0
+          let resetAt = Infinity
+          for (const { cut } of candidates) {
+            through = Math.max(through, cut.turnEndedAt)
+            if (cut.resetsAt !== undefined && cut.resetsAt > now) {
+              resetAt = Math.min(resetAt, cut.resetsAt)
+            }
+          }
+          const attempt = retries.begin(provider, now, through, resetAt)
+          if (!attempt) {
+            continue
+          }
+          const commitAtCut = <T>(trigger: AutomaticAccountSwitchCut, run: () => Promise<T>) =>
+            context.serialize(trigger.id, async () => {
+              const guard =
+                provider === 'antigravity' ? context.acquireAborts.begin(trigger.id) : undefined
+              agyCommit = guard?.signal
+              try {
                 const read = await (context.sessions.has(trigger.id)
                   ? readLoadedCut(trigger.id)
                   : readSavedUsageLimitCut(journalDatabase, trigger.id))
-                return read?.turnItemId === trigger.cut.turnItemId &&
-                  read.fence === trigger.cut.fence &&
-                  isCurrent(trigger)
-                  ? run()
-                  : undefined
-              })
-          }).catch(warn)
+                if (!read || read.fence !== trigger.cut.fence || !isCurrent(trigger)) {
+                  return undefined
+                }
+                const currentCut =
+                  read.chain === 0 &&
+                  read.turnEndedAt === trigger.cut.turnEndedAt &&
+                  usageLimitContinueIdentity(read) === usageLimitContinueIdentity(trigger.cut)
+                return currentCut ? await run() : undefined
+              } finally {
+                guard?.end()
+                agyCommit = undefined
+              }
+            })
+          const request = {
+            provider,
+            hostId: store.hostId,
+            cuts: candidates,
+            isCurrent,
+            agyQuotaLaunch,
+            commitAtCut
+          }
+          const moved = await switchAccountAfterLimit(request).catch(warn)
+          if (!moved && attempt.read) {
+            void auto
+              .refreshSwitchUsage?.(
+                {
+                  ...request,
+                  isCurrent: (candidate) =>
+                    isCurrent(candidate) && auto.automaticSwitchAfter?.(provider) === currentAfter
+                },
+                async (trigger, read) => {
+                  const guard = context.acquireAborts.begin(trigger.id, false, true)
+                  try {
+                    await read(AbortSignal.any([guard.signal, retries.readAborts.signal]))
+                  } finally {
+                    guard.end()
+                  }
+                }
+              )
+              .catch(warn)
+          }
           if (moved && active() && isUsageLimitChatOpen(store, moved.id)) {
+            retries.clear(provider)
             const { id, cut } = moved
             const agent = provider === 'claude' ? 'Claude' : 'Codex'
             await writeStructuredAgentSessionOrcaNote(
@@ -106,7 +178,9 @@ function beginAccountSwitch(
               `automatic-switch:${cut.turnItemId}`,
               {
                 kind: 'status',
-                text: `Switched this host to the next ${agent} account automatically.`,
+                text: moved.movedTo
+                  ? `Moved to ${moved.movedTo}.`
+                  : `Switched this host to the next ${agent} account automatically.`,
                 tone: 'notice',
                 presentation: AGENT_SESSION_TURN_NOTICE_PRESENTATION
               }
@@ -123,6 +197,7 @@ export function start(
   host: Pick<StructuredAgentSessionHost, 'send' | 'deps' | 'conversation'>,
   delivery: Pick<StructuredAgentSessionClientDelivery, 'publishStatus' | 'readUsageLimitCut'>
 ): StructuredAgentSessionUsageLimitContinue {
+  const switchRetries = new AutomaticSwitchRetries()
   const limit = new StructuredAgentSessionUsageLimitContinue({
     host: context.deps,
     sessions: context.sessions,
@@ -140,7 +215,13 @@ export function start(
     },
     send: (params) => host.send({ callerKey: 'trusted-local:usage-limit-continue' }, params),
     publish: delivery.publishStatus,
-    beginAccountSwitch: beginAccountSwitch(context, host, delivery.readUsageLimitCut),
+    beginAccountSwitch: beginAccountSwitch(
+      context,
+      host,
+      delivery.readUsageLimitCut,
+      switchRetries
+    ),
+    switchRetries,
     now: context.now
   })
   limit.start()
