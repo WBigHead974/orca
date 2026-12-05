@@ -401,6 +401,15 @@ it('after a restart the journal still proves the end, and a replaced context fen
 
 it('wait uses the admitted command fingerprint', async () => {
   const { send, agentWait, restart, rig: current } = await start()
+  const waitForFingerprintVerdict = async () => {
+    // Slow SQLite reads should not make this attribution check depend on wall time.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    try {
+      return await agentWait(REQUEST_A)
+    } finally {
+      vi.useRealTimers()
+    }
+  }
   const sent = receiptOf(await send(REQUEST_A, 'answer this'))
   await eventually(async () =>
     expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
@@ -408,7 +417,8 @@ it('wait uses the admitted command fingerprint', async () => {
   await current.settleAccepted(sent.chat.operationId, 'fingerprint-turn')
   await writeTurn(current, sent.chat.operationId, 'fingerprint-turn', 'completed', 'success')
 
-  expect(await agentWait(REQUEST_A)).toMatchObject({ status: 'done', outcome: 'success' })
+  const admitted = await waitForFingerprintVerdict()
+  expect(admitted, JSON.stringify(admitted)).toMatchObject({ status: 'done', outcome: 'success' })
 
   // Replace the admission hash with the valid hash of the same text sent using --now.
   const { envelope } = structuredAgentSessionMessageSendMutation({
@@ -429,7 +439,8 @@ it('wait uses the admitted command fingerprint', async () => {
   )
   await restart()
 
-  expect(await agentWait(REQUEST_A)).toMatchObject({
+  const rejected = await waitForFingerprintVerdict()
+  expect(rejected, JSON.stringify(rejected)).toMatchObject({
     status: 'unproven',
     reason: 'admission_mismatch'
   })
