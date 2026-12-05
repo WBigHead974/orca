@@ -1,5 +1,5 @@
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as esbuild from 'esbuild'
 import {
@@ -14,6 +14,7 @@ const source = join(mobile, 'harmony-web')
 const harmony = join(mobile, 'harmony')
 const outDir = join(harmony, 'entry/src/main/resources/rawfile/orca')
 const icon = join(mobile, 'assets/icon.png')
+const splashIcon = join(mobile, 'assets/splash-icon.png')
 const shellOrigin = 'https://orca.app.local'
 const pageOrigin = 'https://orca-mobile.app.local'
 const harmonyAdapters = join(source, 'adapters')
@@ -139,7 +140,7 @@ async function bundleHarmonyEntry(manifest, staging) {
 export async function buildHarmonyAppAssets() {
   const staging = `${outDir}.build`
   const pageBundle = join(staging, 'web-bundle')
-  const nativeIcon = join(harmony, 'AppScope/resources/base/media/orca.png')
+  const nativeMedia = join(harmony, 'AppScope/resources/base/media')
   await rm(staging, { recursive: true, force: true })
   try {
     const { manifest } = await buildMobileWebAppBundle({ outDir: pageBundle })
@@ -155,14 +156,18 @@ export async function buildHarmonyAppAssets() {
       cp(join(source, 'index.html'), join(staging, 'index.html')),
       cp(join(source, 'harmony.css'), join(staging, 'harmony.css')),
       cp(icon, join(staging, 'harmony-icon.png')),
+      cp(splashIcon, join(staging, 'harmony-splash.png')),
       cp(
         join(root, 'src/renderer/src/assets/fonts/Geist-Variable.woff2'),
         join(staging, 'harmony-geist.woff2')
       )
     ])
     await rm(pageBundle, { recursive: true })
-    await mkdir(dirname(nativeIcon), { recursive: true })
-    await cp(icon, nativeIcon)
+    await mkdir(nativeMedia, { recursive: true })
+    await Promise.all([
+      cp(icon, join(nativeMedia, 'orca.png')),
+      cp(splashIcon, join(nativeMedia, 'orca_splash.png'))
+    ])
     await rm(outDir, { recursive: true, force: true })
     await rename(staging, outDir)
     console.log(`[harmony] Packaged ${manifest.assets.length} mobile web assets in ${outDir}`)

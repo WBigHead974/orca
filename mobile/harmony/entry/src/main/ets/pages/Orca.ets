@@ -37,6 +37,7 @@ struct Orca {
       Web({ src: SHELL_PAGE_URL, controller: this.controller })
         .width('100%')
         .height('100%')
+        .backgroundColor($r('app.color.start_window_background'))
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .fileAccess(false)

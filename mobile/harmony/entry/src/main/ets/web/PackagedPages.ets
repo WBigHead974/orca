@@ -12,6 +12,7 @@ const SHELL_FILES = new Map<string, string>([
   ['/harmony.css', 'harmony.css'],
   ['/harmony.js', 'harmony.js'],
   ['/harmony-icon.png', 'harmony-icon.png'],
+  ['/harmony-splash.png', 'harmony-splash.png'],
   ['/harmony-geist.woff2', 'harmony-geist.woff2']
 ])
 
