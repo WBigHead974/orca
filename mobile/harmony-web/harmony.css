@@ -120,6 +120,7 @@ body {
   grid-row: 2;
   width: 6rem;
   height: 6rem;
+  object-fit: contain;
 }
 
 #startup[data-splash] .surface {
