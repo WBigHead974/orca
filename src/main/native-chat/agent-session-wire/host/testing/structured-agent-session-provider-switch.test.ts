@@ -548,8 +548,8 @@ describe('in-chat harness switching', () => {
 
     const runningId = await current.workingSend()
     // Queue a follow-up with Claude options BEFORE staging the switch to Codex.
-    const dispatchBefore = current.dispatch.mock.calls.length
-    const queuedBeforeSwitch = current.send('Queued before switching', 'queue-if-active', {
+    const queuedText = 'Queued before switching'
+    const queuedBeforeSwitch = current.send(queuedText, 'queue-if-active', {
       fence: currentFence(current),
       carried: { model: 'claude-opus-4-8', effort: 'max' }
     })
@@ -559,14 +559,13 @@ describe('in-chat harness switching', () => {
     ).toMatchObject({ ok: true, value: { agent: 'codex', applied: 'pending' } })
 
     await current.settleAccepted(runningId, 'turn-pre-queue')
-    await eventually(() => expect(current.dispatch.mock.calls.length).toBe(dispatchBefore + 1))
+    const queuedDispatch = () =>
+      current.dispatch.mock.calls.find((call) => dispatchedText(call).includes(queuedText))
+    await eventually(() => expect(queuedDispatch()).toBeDefined())
     expect(current.store.getRecord(SESSION)?.provider).toBe('codex')
-
-    expect(current.store.getRecord(SESSION)?.provider).toBe('codex')
-    expect(current.dispatch.mock.calls[dispatchBefore]![0].executionOptions?.model).not.toBe(
-      'claude-opus-4-8'
-    )
-    expect(current.dispatch.mock.calls[dispatchBefore]![0].executionOptions?.effort).not.toBe('max')
+    const { executionOptions } = queuedDispatch()![0]
+    expect(executionOptions?.model).not.toBe('claude-opus-4-8')
+    expect(executionOptions?.effort).not.toBe('max')
   })
 
   it('detects conversation history and hands it off even when large status rows fill the journal tail', async () => {

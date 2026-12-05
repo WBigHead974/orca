@@ -199,7 +199,7 @@ async function createRestartHarness(input: {
   openSettlements.push(settlement)
 
   let activeSettlementWaits = 0
-  let peakSettlementWaits = 0
+  const sessionsAwaitingAnswers = new Set<string>()
 
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: candidate eligibility checks only provider support via supportsRecord/supports.
   const adapter = {
@@ -307,7 +307,9 @@ async function createRestartHarness(input: {
       },
       waitForSendSettlement: (sessionId, clientMessageId, options) => {
         activeSettlementWaits += 1
-        peakSettlementWaits = Math.max(peakSettlementWaits, activeSettlementWaits)
+        if ((options.until ?? 'answered') === 'answered') {
+          sessionsAwaitingAnswers.add(sessionId)
+        }
         return settlement
           .wait(
             sessionId,
@@ -360,7 +362,7 @@ async function createRestartHarness(input: {
     publishedPhases,
     handedOverSessions,
     activeSettlementWaits: () => activeSettlementWaits,
-    peakSettlementWaits: () => peakSettlementWaits
+    sessionsAwaitingAnswers
   }
 }
 
@@ -596,13 +598,21 @@ describe('restart resume bounded post-handover deadline invariants', () => {
       answerWaitMs: 120
     })
     const stuckSetTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
-    const stuckClearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
     const completeSpy = vi.spyOn(stuckHarness.capsule, 'completeResume')
     const failSpy = vi.spyOn(stuckHarness.capsule, 'failResume')
 
-    await stuckHarness.restartResume.continueAfterRestart(undefined, 'owner-stuck')
+    const stuckResult = await stuckHarness.restartResume.continueAfterRestart(
+      undefined,
+      'owner-stuck'
+    )
 
-    expect(stuckHarness.peakSettlementWaits()).toBeGreaterThanOrEqual(2)
+    expect(stuckHarness.sessionsAwaitingAnswers).toEqual(new Set(['chat-stuck-a', 'chat-stuck-b']))
+    expect(
+      stuckResult.continued.toSorted((a, b) => a.sessionId.localeCompare(b.sessionId))
+    ).toEqual([
+      { sessionId: 'chat-stuck-a', outcome: 'unknown' },
+      { sessionId: 'chat-stuck-b', outcome: 'unknown' }
+    ])
     expect(stuckHarness.activeSettlementWaits()).toBe(0)
     const probeReads = vi.fn()
     const probeJournal: SendSettlementJournal = {
@@ -629,7 +639,6 @@ describe('restart resume bounded post-handover deadline invariants', () => {
     expect(completeSpy).not.toHaveBeenCalled()
     expect(failSpy).toHaveBeenCalledTimes(1)
     stuckSetTimeoutSpy.mockRestore()
-    stuckClearTimeoutSpy.mockRestore()
 
     // Part 2: early completion clears both the SendSettlement waiter timer and the deadline timer in finally, and skips empty failResume.
     const fastHarness = await createRestartHarness({
