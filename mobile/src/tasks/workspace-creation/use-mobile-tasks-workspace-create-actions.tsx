@@ -10,7 +10,12 @@ import { settingsRead } from '../../settings/mobile-settings-read-operations'
 import type { WorkspaceSshStateModel } from './use-mobile-tasks-workspace-ssh-state'
 import { readNewWorktreeRuntimeCapabilities } from '../../new-workspace/creation/worktree-create-capability'
 import { createWorktreeWithNameRetry } from '../../new-workspace/creation/worktree-create-retry'
-import { workItemAgentLaunch } from '../../session/agent-launch/agent-launch-request'
+import { connectionHostStatus } from '../../query/host-status-query'
+import {
+  readAgentLaunchSupport,
+  workItemAgentLaunch
+} from '../../session/agent-launch/agent-launch-request'
+import { seedMobileCreatedChatDraft } from '../../session/native-chat/composer/drafts/mobile-created-chat-draft'
 import { persistMobileNativeChatLaunchDraft } from '../../session/native-chat/composer/drafts/persist-mobile-native-chat-launch-draft'
 import { uncertainCreateMessage } from '../../new-workspace/creation/runtime/new-workspace-create-copy'
 import {
@@ -43,6 +48,7 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
     client,
     ensureWorkspaceSshReady,
     getWorkspaceTargetRepo,
+    hostCapabilities,
     hostId,
     repos,
     resolveCreateSetupDecision,
@@ -274,26 +280,32 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
           approvedSetup = resolved.approved
         }
         const repoClient = taskRepoClient(client, targetRepo)
+        const targetServer = taskRepoServer(targetRepo)
         const capabilities = await readNewWorktreeRuntimeCapabilities(repoClient)
+        const desktopCapabilities =
+          hostCapabilities && hostCapabilities.length > 0
+            ? hostCapabilities
+            : connectionHostStatus(repoClient)?.status.capabilities
+        const agentLaunchSupport =
+          capabilities?.agentLaunch ??
+          (!targetServer && readAgentLaunchSupport(desktopCapabilities))
         const result = await createWorktreeWithNameRetry({
           client: repoClient,
           baseName: params.name ?? item.title,
-          buildParams: () => params,
-          maxAttempts: 1,
+          buildParams: (name) => ({ ...params, name }),
+          ...(params.branchNameOverride ? { maxAttempts: 1 } : {}),
           approvedSetupHash: approvedSetup?.approvedSetupHash,
           worktreeCreateIdempotency: capabilities?.worktreeCreateIdempotency ?? false,
-          agentLaunch: workItemAgentLaunch(params, capabilities?.agentLaunch ?? false)
+          agentLaunch: workItemAgentLaunch(params, agentLaunchSupport)
         })
         if ('error' in result) {
           throw new Error(result.replayed ? uncertainCreateMessage(false) : result.error)
         }
         if (result.draftTabId && params.startupDraft) {
-          await persistMobileNativeChatLaunchDraft(
-            hostId,
-            result.worktreeId,
-            result.draftTabId,
-            params.startupDraft
-          )
+          const persistDraft = result.structuredTabId
+            ? seedMobileCreatedChatDraft
+            : persistMobileNativeChatLaunchDraft
+          await persistDraft(hostId, result.worktreeId, result.draftTabId, params.startupDraft)
         }
         triggerSuccess()
         setActionItem(null)
@@ -309,7 +321,7 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
                 result.name,
                 createdWorkspaceWarning(result.warning, notice)
               ),
-              taskRepoServer(targetRepo)
+              targetServer
             )
           )
         }
@@ -340,6 +352,7 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
       client,
       ensureWorkspaceSshReady,
       getWorkspaceTargetRepo,
+      hostCapabilities,
       hostId,
       repos,
       resolveCreateSetupDecision,

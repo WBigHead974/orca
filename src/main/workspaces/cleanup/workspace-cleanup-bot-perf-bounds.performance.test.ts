@@ -32,6 +32,7 @@ import {
   usageLimitContinueTag
 } from '../../native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-chain'
 import { readJournalSqlUsageLimitCutBounded } from '../../native-chat/agent-session-journal/journal-sql-status-cuts'
+import { seedUsageLimitInfoStatuses } from './workspace-cleanup-usage-limit-history.test-fixture'
 import { createPassBotAutomationIndex } from './workspace-cleanup-bot-automation-index'
 import { removeWorkspacesForCleanup } from './workspace-cleanup-removal-step'
 import type { WorkspaceCleanupWorkspace } from './workspace-cleanup-run-evidence'
@@ -157,14 +158,13 @@ describe('bot worktree cleanup SQLite and automation-index N/10N bounds', () => 
 
       db.exec('BEGIN IMMEDIATE')
       // Seed unrelated older history before the usage-limit turns (proves no visible_position prefix scan).
-      for (let i = 0; i < precedingHistoryCount; i++) {
-        append(
-          `old-status-${i}`,
-          { kind: 'status', tone: 'info', text: `older ${i}` },
-          NOW + i,
-          'turn-ancient'
-        )
-      }
+      seedUsageLimitInfoStatuses(db, target, {
+        count: precedingHistoryCount,
+        idPrefix: 'old-status-',
+        textPrefix: 'older ',
+        at: NOW,
+        turnItemId: 'turn-ancient'
+      })
       const insertSub = (
         msgId: string,
         origin: 'client' | 'host',
@@ -214,14 +214,13 @@ describe('bot worktree cleanup SQLite and automation-index N/10N bounds', () => 
         insertSub(`unk-${i}`, 'client', 'unknown', i, i + 10, NOW + i)
       }
       appendTurn('turn-prev', 'failure', NOW + 20_000)
-      for (let i = 0; i < prevExtraStatuses; i++) {
-        append(
-          `prev-status-${i}`,
-          { kind: 'status', tone: 'info', text: `prev status ${i}` },
-          NOW + 21_000 + i,
-          prevTurnItemId
-        )
-      }
+      seedUsageLimitInfoStatuses(db, target, {
+        count: prevExtraStatuses,
+        idPrefix: 'prev-status-',
+        textPrefix: 'prev status ',
+        at: NOW + 21_000,
+        turnItemId: prevTurnItemId
+      })
       appendLimit('turn-prev-limit', prevResetsAt, NOW + 40_000 + prevExtraStatuses, prevTurnItemId)
       for (let i = 0; i < commandTurnCount; i++) {
         append(
@@ -243,14 +242,13 @@ describe('bot worktree cleanup SQLite and automation-index N/10N bounds', () => 
         NOW + 90_000
       )
       appendTurn('turn-cont', 'failure', NOW + 91_000, agentJournalSubmissionKey(contMessageId))
-      for (let i = 0; i < contExtraStatuses; i++) {
-        append(
-          `cont-status-${i}`,
-          { kind: 'status', tone: 'info', text: `cont status ${i}` },
-          NOW + 92_000 + i,
-          contTurnItemId
-        )
-      }
+      seedUsageLimitInfoStatuses(db, target, {
+        count: contExtraStatuses,
+        idPrefix: 'cont-status-',
+        textPrefix: 'cont status ',
+        at: NOW + 92_000,
+        turnItemId: contTurnItemId
+      })
       appendLimit(
         'turn-cont-limit',
         NOW + 180_000,

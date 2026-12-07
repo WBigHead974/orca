@@ -1,17 +1,37 @@
-import { expect, it } from 'vitest'
-import type { HostProfile } from '../../host-catalog/host-profile'
+// #53751: a relay-paired host whose offer carried only a loopback or link-local direct endpoint
+// never redials it; a host without Relay keeps dialing its only route.
+import { describe, expect, it } from 'vitest'
+import type { MobileRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { skipsDirectEndpoint } from './undialable-direct-endpoint'
 
-it('never dials the phone itself for a Relay code without a direct host address', () => {
-  const relay: NonNullable<HostProfile['relay']> = {
-    v: 1,
-    directorUrl: 'https://relay.example.com',
-    cellUrl: 'https://cell.example.com',
-    relayHostId: 'abcdefghijklmnop',
-    assignmentEpoch: 1,
-    e2eeFraming: 2
-  }
-  expect(skipsDirectEndpoint({ endpoint: 'ws://127.0.0.1:1234', relay })).toBe(true)
-  expect(skipsDirectEndpoint({ endpoint: 'ws://192.168.1.4:1234', relay })).toBe(false)
-  expect(skipsDirectEndpoint({ endpoint: 'ws://127.0.0.1:1234' })).toBe(false)
+const relay: MobileRelayEndpoint = {
+  v: 1,
+  directorUrl: 'https://director.example.com',
+  cellUrl: 'https://cell.example.com',
+  assignmentEpoch: 1,
+  relayHostId: 'relayHostId00001',
+  e2eeFraming: 2
+}
+
+describe('skipsDirectEndpoint', () => {
+  it('skips loopback and link-local endpoints of a relay-paired host', () => {
+    for (const endpoint of [
+      'ws://127.0.0.1:6800',
+      'ws://[::1]:6768',
+      'ws://localhost:6768',
+      'ws://169.254.10.20:6768',
+      'ws://[fe80::1]:6768'
+    ]) {
+      expect(skipsDirectEndpoint({ endpoint, relay })).toBe(true)
+    }
+  })
+
+  it('skips an invalid direct endpoint when Relay is configured', () => {
+    expect(skipsDirectEndpoint({ endpoint: 'invalid', relay })).toBe(true)
+  })
+
+  it('dials a reachable LAN address, and any address of a host without Relay', () => {
+    expect(skipsDirectEndpoint({ endpoint: 'ws://192.168.1.20:6768', relay })).toBe(false)
+    expect(skipsDirectEndpoint({ endpoint: 'ws://127.0.0.1:6800' })).toBe(false)
+  })
 })

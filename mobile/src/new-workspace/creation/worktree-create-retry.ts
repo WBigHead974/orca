@@ -134,10 +134,15 @@ export async function createWorktreeWithNameRetry(
     if (response.ok) {
       const created = readCreateResult(response, launch)
       if (created) {
+        const fallbackName =
+          typeof candidateParams.displayName === 'string' && candidateParams.displayName.trim()
+            ? candidateParams.displayName
+            : candidateName
         return {
           worktreeId: created.worktreeId,
+          name: created.displayName?.trim() ? created.displayName : fallbackName,
+          ...(created.structuredTabId ? { structuredTabId: created.structuredTabId } : {}),
           ...(created.draftTabId ? { draftTabId: created.draftTabId } : {}),
-          name: created.displayName?.trim() ? created.displayName : candidateName,
           ...(created.warning ? { warning: created.warning } : {}),
           ...(created.setupTrustMismatch ? { setupTrustMismatch: created.setupTrustMismatch } : {})
         }
@@ -180,8 +185,10 @@ async function resolveAgentLaunchRoute(
   const support = await launch.supported
   // A host whose launch receipt can't report skipped setup would drop approved setup silently; worktree.create reports it.
   // An empty pin can only skip setup nobody saw, so it keeps agent.launch.
+  // Older hosts without draft-prompt support drop unsent drafts on terminal outcomes, so retain worktree.create there.
   if (
     !support ||
+    (launch.prompt?.delivery === 'draft' && !support.supportsDraftPrompt) ||
     (approvedSetupHash &&
       approvedSetupHash !== EMPTY_ORCA_HOOK_CONTENT_HASH &&
       !support.reportsSetupTrustMismatch)

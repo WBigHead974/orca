@@ -538,8 +538,10 @@ describe('ACP close wind-down vs person Stop turn verdicts', () => {
       expect(await chat.turns()).toMatchObject([{ state: 'running' }])
     })
 
+    const cancelReceived = Promise.withResolvers<void>()
+    chat.agents[0]!.on(CANCEL, () => cancelReceived.resolve())
     const stopPromise = chat.rig.stop()
-    await chat.request(CANCEL)
+    await cancelReceived.promise
     const quitPromise = chat.rig.host.flushAllStreamedEvents({ trigger: 'update' })
     chat.agents[0]!.reply(promptReq, { stopReason: 'cancelled' })
     await Promise.all([stopPromise, quitPromise])

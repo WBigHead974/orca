@@ -254,7 +254,7 @@ export function useMobileHomeData(keepAgentStatusLive = false) {
     hostAttempts,
     unreachableHosts
   )
-  const { bots, botsByHost } = useHomeBots({
+  const bots = useHomeBots({
     homeHosts,
     hosts: sortedHosts,
     hostStates,
@@ -271,7 +271,6 @@ export function useMobileHomeData(keepAgentStatusLive = false) {
     activeAgents,
     activeRowsExpected,
     bots,
-    botsByHost,
     agentList,
     agentsNeedingYou,
     connectedHosts,

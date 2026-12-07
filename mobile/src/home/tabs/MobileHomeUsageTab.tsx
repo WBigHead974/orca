@@ -221,8 +221,8 @@ function HostUsage(props: {
     return (
       <UsageEmpty
         message={t(
-          'home.usage.addAccountsOnComputer',
-          'Add accounts in Orca on your computer, in Settings → Accounts.'
+          'home.usage.providerAccountsOnComputer',
+          'This tab shows Claude Code and Codex usage. Manage those accounts in Orca on the selected computer under Settings → AI Provider Accounts.'
         )}
       />
     )

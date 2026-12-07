@@ -11,6 +11,7 @@ import {
   type AgentLaunchResult
 } from '../../../../src/shared/agent-launch/contracts/agent-launch-intent'
 import {
+  AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_REPLAY_REQUIRED_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY
@@ -27,6 +28,8 @@ export type AgentLaunchSupport = {
   replay: boolean
   /** Its receipt reports setup the host skipped; without it a pinned setup must create through worktree.create. */
   reportsSetupTrustMismatch?: boolean
+  /** Delivers draft prompts on terminal outcomes and keeps structured chats at rest; older hosts drop terminal drafts. */
+  supportsDraftPrompt?: boolean
 }
 
 export function readAgentLaunchSupport(
@@ -39,7 +42,8 @@ export function readAgentLaunchSupport(
     replay: capabilities.includes(AGENT_LAUNCH_REPLAY_REQUIRED_RUNTIME_CAPABILITY),
     reportsSetupTrustMismatch: capabilities.includes(
       AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY
-    )
+    ),
+    supportsDraftPrompt: capabilities.includes(AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY)
   }
 }
 
@@ -54,19 +58,20 @@ export function workItemAgentLaunch(
   create: WorkspaceCreateParams,
   supported: WorktreeCreateAgentLaunch['supported']
 ): WorktreeCreateAgentLaunch | undefined {
-  if (!create.createdWithAgent || !create.startupDraft) {
+  if (!create.createdWithAgent) {
     return undefined
   }
   return {
     agent: create.createdWithAgent,
     supported,
     nativeChatDefault: true,
-    prompt: { text: create.startupDraft, delivery: 'draft' }
+    ...(create.startupDraft ? { prompt: { text: create.startupDraft, delivery: 'draft' } } : {})
   }
 }
 
 export type AgentLaunchCreateOutcome = {
   worktreeId: AgentLaunchResult['worktreeId']
+  structuredTabId?: string
   warning?: string
   draftTabId?: string
 }
@@ -129,9 +134,15 @@ export function readAgentLaunchCreateOutcome(result: unknown): AgentLaunchCreate
   if (typeof worktreeId !== 'string' || !worktreeId.trim()) {
     return null
   }
+  const structuredTabId = readStructuredLaunchTabId(result)
   const warning = readAgentLaunchNotice(result)
   const draftTabId = readLaunchDraftTabId(result)
-  return { worktreeId, ...(warning ? { warning } : {}), ...(draftTabId ? { draftTabId } : {}) }
+  return {
+    worktreeId,
+    ...(structuredTabId ? { structuredTabId } : {}),
+    ...(warning ? { warning } : {}),
+    ...(draftTabId ? { draftTabId } : {})
+  }
 }
 
 function readLaunchDraftTabId(result: unknown): string | undefined {
@@ -148,6 +159,27 @@ function readLaunchDraftTabId(result: unknown): string | undefined {
   }
   const pane = outcome.paneKey ? parsePaneKey(outcome.paneKey) : null
   return pane ? `${pane.tabId}${HOST_TERMINAL_SURFACE_SEPARATOR}${pane.leafId}` : undefined
+}
+
+function readStructuredLaunchTabId(source: unknown): string | undefined {
+  if (!source || typeof source !== 'object' || !('outcome' in source)) {
+    return undefined
+  }
+  const { outcome } = source
+  if (
+    !outcome ||
+    typeof outcome !== 'object' ||
+    !('kind' in outcome) ||
+    outcome.kind !== 'structured'
+  ) {
+    return undefined
+  }
+  if ('tabId' in outcome && typeof outcome.tabId === 'string' && outcome.tabId.trim()) {
+    return outcome.tabId
+  }
+  return 'handle' in outcome && typeof outcome.handle === 'string' && outcome.handle.trim()
+    ? outcome.handle
+    : undefined
 }
 
 /** The launch reply's warning plus, when a chat-capable agent fell back to a terminal, the host's reason. */

@@ -87,6 +87,8 @@ export function readJournalFindTexts(
   let consumed = 0
   let sourceBytes = 0
   let replyBytes = 2 * epoch.length + 256
+  let previousSource: string | null = null
+  let foldedText = ''
   for (const itemId of itemIds.slice(0, JOURNAL_FIND_TEXTS_PAGE)) {
     const header = size.get(...prefix, itemId)
     if (!header) {
@@ -111,10 +113,15 @@ export function readJournalFindTexts(
       break
     }
     const revision = Number(header.revision)
-    const text =
-      bytes <= FIND_SINGLE_SOURCE_BYTES
-        ? foldFindText(scope, payload.get(...prefix, itemId)?.payload_json)
-        : null
+    let text: string | null = null
+    if (bytes <= FIND_SINGLE_SOURCE_BYTES) {
+      const source = readFindSource(scope, payload.get(...prefix, itemId)?.payload_json)
+      if (source !== previousSource) {
+        previousSource = source
+        foldedText = source ? buildLocaleLowercaseIndex(nativeChatFindText(source), false).text : ''
+      }
+      text = foldedText
+    }
     sourceBytes += bytes
     replyBytes += entryBytes
     if (text !== null && replyBytes + 2 * text.length <= replyLimit) {
@@ -149,10 +156,9 @@ function findTextPayloadStatement({ db }: JournalSqlScope) {
   )
 }
 
-function foldFindText({ db, prefix }: JournalSqlScope, payload: unknown): string {
+function readFindSource({ db, prefix }: JournalSqlScope, payload: unknown): string | null {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the admitted payload holds the stored render item.
   const item = JSON.parse(String(payload)) as AgentJournalRenderItem
   const message = projectStructuredItemToNativeChat(hydrateJournalTextTail(db, prefix, item))
-  const source = message && nativeChatFindSource(message)
-  return source ? buildLocaleLowercaseIndex(nativeChatFindText(source), false).text : ''
+  return message && nativeChatFindSource(message)
 }

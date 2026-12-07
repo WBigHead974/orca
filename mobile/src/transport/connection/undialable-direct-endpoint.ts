@@ -1,6 +1,6 @@
 import { abortSignalReason } from '../../../../src/shared/concurrency/abort-signal-reason'
 import { isLinkLocalEndpoint } from '../../../../src/shared/network/link-local-address'
-import { classifyRemotePairingHostname } from '../../../../src/shared/remote-runtime/pairing/remote-pairing-address'
+import { isLoopbackAddress } from '../../../../src/shared/network/loopback-address'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import type { RpcClient } from '../rpc/rpc-client-contract'
 import type { ConnectionState } from './connection-state'
@@ -11,10 +11,7 @@ export function skipsDirectEndpoint(host: Pick<HostProfile, 'endpoint' | 'relay'
     return false
   }
   try {
-    return (
-      classifyRemotePairingHostname(new URL(host.endpoint).hostname) === 'loopback' ||
-      isLinkLocalEndpoint(host.endpoint)
-    )
+    return isLoopbackAddress(new URL(host.endpoint).hostname) || isLinkLocalEndpoint(host.endpoint)
   } catch {
     return true
   }

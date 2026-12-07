@@ -402,6 +402,15 @@ it('after a restart the journal still proves the end, and a replaced context fen
 
 it('wait uses the admitted command fingerprint', async () => {
   const { send, agentWait, restart, rig: current } = await start()
+  const waitForFingerprintVerdict = async () => {
+    // Slow SQLite reads should not make this attribution check depend on wall time.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    try {
+      return await agentWait(REQUEST_A)
+    } finally {
+      vi.useRealTimers()
+    }
+  }
   const sent = receiptOf(await send(REQUEST_A, 'answer this'))
   await eventually(async () =>
     expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
@@ -409,7 +418,8 @@ it('wait uses the admitted command fingerprint', async () => {
   await current.settleAccepted(sent.chat.operationId, 'fingerprint-turn')
   await writeTurn(current, sent.chat.operationId, 'fingerprint-turn', 'completed', 'success')
 
-  expect(await agentWait(REQUEST_A)).toMatchObject({ status: 'done', outcome: 'success' })
+  const admitted = await waitForFingerprintVerdict()
+  expect(admitted, JSON.stringify(admitted)).toMatchObject({ status: 'done', outcome: 'success' })
 
   // Replace the admission hash with the valid hash of the same text sent using --now.
   const { envelope } = structuredAgentSessionMessageSendMutation({
@@ -430,7 +440,8 @@ it('wait uses the admitted command fingerprint', async () => {
   )
   await restart()
 
-  expect(await agentWait(REQUEST_A)).toMatchObject({
+  const rejected = await waitForFingerprintVerdict()
+  expect(rejected, JSON.stringify(rejected)).toMatchObject({
     status: 'unproven',
     reason: 'admission_mismatch'
   })
@@ -754,19 +765,20 @@ it('completes the orchestration receipt once, rejects non-UUID send IDs, and kee
   expect(submission?.source?.kind).toBe('user')
 
   // A receipt miss on a profile with no orchestration DB returns receipt_unavailable without opening one.
-  vi.spyOn(runtime, 'getExistingOrchestrationDb').mockReturnValueOnce(null)
+  vi.spyOn(runtime, 'getExistingOrchestrationDbForReceipts').mockReturnValueOnce(null)
   const getDbSpy = vi.spyOn(runtime, 'getOrchestrationDb')
+  const getReceiptDbSpy = vi.spyOn(runtime, 'getOrchestrationDbForReceipts')
   expect(
     resultOf<AgentWaitResult>(await dispatch('agent.wait', { requestId: REQUEST_B, timeoutMs: 50 }))
   ).toMatchObject({ status: 'unproven', reason: 'receipt_unavailable' })
   // A local replay-only retry miss also does not open/create an orchestration DB.
-  vi.spyOn(runtime, 'getExistingOrchestrationDb').mockReturnValueOnce(null)
+  vi.spyOn(runtime, 'getExistingOrchestrationDbForReceipts').mockReturnValueOnce(null)
   expect(await send(REQUEST_B, 'missing', { replayOnly: true })).toMatchObject({
     ok: false,
     error: { code: 'retry_not_replayable' }
   })
   // A fresh send to an unsupported terminal handle on a cold profile also opens no DB.
-  vi.spyOn(runtime, 'getExistingOrchestrationDb').mockReturnValueOnce(null)
+  vi.spyOn(runtime, 'getExistingOrchestrationDbForReceipts').mockReturnValueOnce(null)
   expect(
     await dispatch(
       'agent.send',
@@ -775,6 +787,7 @@ it('completes the orchestration receipt once, rejects non-UUID send IDs, and kee
     )
   ).toMatchObject({ ok: false, error: { code: 'agent_terminal_handle' } })
   expect(getDbSpy).not.toHaveBeenCalled()
+  expect(getReceiptDbSpy).not.toHaveBeenCalled()
 })
 
 it('preserves local short-RPC connection headroom and aborts queued receipt reads on disconnect or deadline', async () => {
