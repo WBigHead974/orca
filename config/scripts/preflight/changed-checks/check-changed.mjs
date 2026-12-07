@@ -27,6 +27,7 @@ const DEFAULT_STEP_TIMEOUT_MINUTES = 30
 const MAX_PATH_ARGUMENT_CHARS = 24_000
 // Concurrent agents each run this gate; automatic Vitest sizing per run overloaded shared hosts.
 const DEFAULT_VITEST_MAX_WORKERS = '2'
+const LARGE_RELATED_TEST_SHARD_COUNT = 4
 const LINTABLE = /\.[cm]?[jt]sx?$/
 const ANTI_SLOP_ROOTS = ['src/', 'config/', 'tests/', 'mobile/']
 
@@ -221,6 +222,17 @@ function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive 
         '--passWithNoTests',
         `--maxWorkers=${maxWorkers ?? DEFAULT_VITEST_MAX_WORKERS}`
       ])
+    const relatedSteps = []
+    if (useRelated) {
+      const selections = fitsCommandLine(related)
+        ? [['related', '--run', ...related]]
+        : Array.from({ length: LARGE_RELATED_TEST_SHARD_COUNT }, (_, index) => [
+            'run',
+            `--changed=${mergeBase}`,
+            `--shard=${index + 1}/${LARGE_RELATED_TEST_SHARD_COUNT}`
+          ])
+      relatedSteps.push(...selections.map(vitest))
+    }
     tasks.push({
       name: useRelated ? 'unit tests (related)' : 'unit tests',
       steps: [
@@ -228,15 +240,7 @@ function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive 
           'config/scripts/native-build/node-addons/ensure-native-runtime.mjs',
           '--runtime=node'
         ]),
-        ...(useRelated
-          ? [
-              vitest(
-                fitsCommandLine(related)
-                  ? ['related', '--run', ...related]
-                  : ['run', `--changed=${mergeBase}`]
-              )
-            ]
-          : []),
+        ...relatedSteps,
         ...chunkForCommandLine(explicit)
           .filter((chunk) => chunk.length > 0)
           .map((chunk) => vitest(['run', ...chunk]))
