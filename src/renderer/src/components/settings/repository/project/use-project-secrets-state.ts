@@ -130,13 +130,23 @@ export function useProjectSecretsState(project: Project | null, yamlHooks: OrcaH
     void loadBindings()
   }, [loadBindings])
 
-  // Clear cached readiness badges whenever secret connector enablement/config changes.
-  const connectorsKey = JSON.stringify(project?.config?.secretConnectors ?? null)
-  useEffect(() => {
-    readinessSeqRef.current += 1
+  const readinessScope = JSON.stringify([
+    project?.id,
+    activeHostId,
+    project?.config?.secretConnectors
+  ])
+  const [previousReadinessScope, setPreviousReadinessScope] = useState(readinessScope)
+  if (previousReadinessScope !== readinessScope) {
+    setPreviousReadinessScope(readinessScope)
     setReadinessByName({})
     setCheckingReadiness(false)
-  }, [connectorsKey])
+  }
+  useEffect(
+    () => () => {
+      readinessSeqRef.current += 1
+    },
+    [readinessScope]
+  )
 
   const switchHost = (nextId: string): void => {
     const matched = bindingTargets.find((entry) => entry.id === nextId)
