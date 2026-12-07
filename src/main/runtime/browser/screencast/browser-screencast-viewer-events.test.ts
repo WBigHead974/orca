@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserScreencastResult } from '../../../../shared/browser/runtime/runtime-browser-contracts'
+import { claimBrowserDownloadCopy } from '../../../browser/guest-lifecycle/manager/downloads/browser-download-copy-offers'
 
 const watchers = vi.hoisted(() => new Map<string, (event: BrowserScreencastResult) => void>())
 vi.mock('../../../browser/guest-lifecycle/manager/browser-manager', () => ({
@@ -43,9 +44,18 @@ async function finishedDownload(claimLabel?: string): Promise<BrowserScreencastR
       error: null
     }
   })
-  await vi.waitFor(() => expect(emitted).toHaveLength(1))
-  stop?.()
-  return emitted
+  try {
+    await vi.waitFor(() => expect(emitted).toHaveLength(1))
+    return emitted
+  } finally {
+    stop?.()
+    for (const event of emitted) {
+      if (event.type === 'downloadFinished' && event.copyId) {
+        const { handle } = await claimBrowserDownloadCopy('desk-a', event.copyId)
+        await handle.close()
+      }
+    }
+  }
 }
 
 describe('screencast viewer download events', () => {
