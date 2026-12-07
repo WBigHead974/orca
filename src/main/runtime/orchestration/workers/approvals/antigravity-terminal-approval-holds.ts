@@ -1,6 +1,5 @@
 /** Antigravity terminal workers' permission prompts: read from the caught-up screen, answered by
  *  sending the single-use allow or refuse option's digit key, and closed once the prompt leaves. */
-import { createHash } from 'node:crypto'
 import type { AgentPaneChange } from '../../../../agent-hooks/observations/agent-transition-detector'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { DispatchContextRow } from '../../db/orchestration-records'
@@ -21,7 +20,7 @@ import type {
   TerminalWorkerApprovalCloseHow,
   TerminalWorkerApprovalHoldsDeps
 } from './terminal-worker-approval-hold'
-import { TERMINAL_APPROVAL_ID_PREFIX } from './worker-approval-report'
+import { mintAntigravityApprovalId } from './worker-approval-report'
 import { antigravityApprovalPayload as holdPayload } from './worker-approval'
 
 const DIALOG_POLL_MS = 500
@@ -55,6 +54,7 @@ type Hold = {
   state: 'open' | 'answering' | 'answered' | 'closed'
   reported: boolean
   timer: { cancel: () => void } | null
+  stopWatchingDatabase: () => void
 }
 
 function refused(message: string): TerminalWorkerApprovalAnswer {
@@ -64,13 +64,6 @@ function refused(message: string): TerminalWorkerApprovalAnswer {
 function matchesHoldPrompt(hold: Hold, screen: AntigravityRuledScreen | null) {
   const current = screen && parseAntigravityPermissionPrompt(screen.lines, screen.tailRows)
   return current?.fingerprint === hold.prompt.fingerprint ? current : null
-}
-
-function mintApprovalId(seed: unknown[]): string {
-  const hash = createHash('sha256')
-    .update(JSON.stringify(['antigravity', ...seed]))
-    .digest('hex')
-  return `${TERMINAL_APPROVAL_ID_PREFIX}${hash.slice(0, 16)}`
 }
 
 export class AntigravityTerminalApprovalHolds {
@@ -136,7 +129,7 @@ export class AntigravityTerminalApprovalHolds {
     this.sequence += 1
     const incarnation = this.deps.processIncarnation(worker.handle)
     const hold: Hold = {
-      approvalId: mintApprovalId([
+      approvalId: mintAntigravityApprovalId([
         paneKey,
         dispatchId,
         incarnation,
@@ -151,7 +144,11 @@ export class AntigravityTerminalApprovalHolds {
       prompt,
       state: 'open',
       reported: false,
-      timer: null
+      timer: null,
+      stopWatchingDatabase: worker.db.onClose(() => {
+        hold.state = 'closed'
+        this.release(hold)
+      })
     }
     this.byApprovalId.set(hold.approvalId, hold)
     this.openByPane.set(paneKey, hold)
@@ -205,6 +202,7 @@ export class AntigravityTerminalApprovalHolds {
     hold.timer?.cancel()
     hold.timer = null
     const shown = (): boolean =>
+      hold.state === 'answering' &&
       this.stillBound(hold) &&
       matchesHoldPrompt(hold, this.readScreen(hold.paneKey))?.[decision]?.key === option.key
     const written = await this.deps.sendKey(hold.handle, option.key, shown).catch(() => false)
@@ -311,6 +309,7 @@ export class AntigravityTerminalApprovalHolds {
   private release(hold: Hold): void {
     hold.timer?.cancel()
     hold.timer = null
+    hold.stopWatchingDatabase()
     if (this.openByPane.get(hold.paneKey) === hold) {
       this.openByPane.delete(hold.paneKey)
     }

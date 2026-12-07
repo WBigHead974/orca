@@ -1,5 +1,6 @@
 /** Approvals as Orca's own stop reports stored them. Only a row whose id is the report's stable id
  *  for that approval counts: a worker's `send` can carry any payload, but cannot choose a message id. */
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
 import {
@@ -18,6 +19,13 @@ import {
 
 /** A Claude terminal worker's approval id; a chat worker's is its journal item id. */
 export const TERMINAL_APPROVAL_ID_PREFIX = 'apr_'
+
+export function mintAntigravityApprovalId(seed: readonly unknown[]): string {
+  const hash = createHash('sha256')
+    .update(JSON.stringify(['antigravity', ...seed]))
+    .digest('hex')
+  return `${TERMINAL_APPROVAL_ID_PREFIX}${hash.slice(0, 16)}`
+}
 
 export type ApprovalReportKind = 'open' | 'closed' | 'refined'
 

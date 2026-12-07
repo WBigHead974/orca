@@ -167,6 +167,18 @@ function setupHarness(initialScreen: readonly string[] = COMMAND_PROMPT_A) {
 }
 
 describe('AntigravityTerminalApprovalHolds', () => {
+  it('retires an open approval and stops its dialog poll when the database closes', async () => {
+    const h = setupHarness()
+    const payload = (await h.holds.takeOpenApproval(PANE, h.dispatch.id))!
+    expect(h.holds.isHeld(payload.approvalId)).toBe(true)
+
+    h.database.close()
+    db = undefined
+    h.flushLastTimer()
+
+    expect(h.holds.isHeld(payload.approvalId)).toBe(false)
+  })
+
   it('opens an approval payload with allow/deny and answers allow-once even when cursor is on option 2', async () => {
     const h = setupHarness()
     const payload = await h.holds.takeOpenApproval(PANE, h.dispatch.id)
