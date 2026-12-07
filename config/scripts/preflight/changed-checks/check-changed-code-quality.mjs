@@ -1,11 +1,10 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { runProcessSync } from '@orca/process-host'
 import { scanAstGrep } from '../../static-analysis/structural-scan/ast-grep-scan.mjs'
-import { resolvePullRequestDiffBase } from '../../git/pr-diff-base/git-pull-request-diff-base.mjs'
 import { resolveOxlintInvocation } from '../../tool-invocation/oxlint-cli-invocation.mjs'
 import { createExistingTypeAssertionMatcher } from '../../static-analysis/type-assertion-budget/existing-type-assertions.mjs'
 import {
@@ -13,9 +12,17 @@ import {
   JS_PLUGIN_DISABLE_PATTERN,
   SECONDARY_SCAN_DISABLE_PATTERN
 } from './secondary-scan-directive-pattern.mjs'
+import {
+  collectAddedLineRanges,
+  collectChangedBaseSourcePaths
+} from './check-changed-added-lines.mjs'
 
-const SOURCE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/
-const ROOT_CODE_QUALITY_IGNORED_PREFIXES = ['cloud/']
+export {
+  collectAddedLineRanges,
+  isRootCodeQualityPath,
+  parseAddedLineRanges
+} from './check-changed-added-lines.mjs'
+
 const CASTING_RULE = 'typescript/consistent-type-assertions'
 const CASTING_DISABLE_PATTERN =
   /\/[/*]\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?\s[^\n]*typescript\/consistent-type-assertions/
@@ -95,128 +102,8 @@ const SUPPRESSED_REACT_DOCTOR_DIAGNOSTICS = new Map([
   ]
 ])
 
-export function parseAddedLineRanges(diff) {
-  const ranges = []
-  const hunkPattern = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/
-  for (const line of diff.split(/\r?\n/)) {
-    const match = hunkPattern.exec(line)
-    if (!match) {
-      continue
-    }
-    const start = Number.parseInt(match[1], 10)
-    const count = match[2] === undefined ? 1 : Number.parseInt(match[2], 10)
-    if (count > 0) {
-      ranges.push({ start, end: start + count - 1 })
-    }
-  }
-  return ranges
-}
-
 export function overlapsAddedLines(startLine, endLine, ranges) {
   return ranges.some((range) => startLine <= range.end && endLine >= range.start)
-}
-
-function runGit(root, args, options = {}) {
-  return execFileSync('git', args, {
-    cwd: root,
-    encoding: options.encoding ?? 'utf8',
-    maxBuffer: 64 * 1024 * 1024
-  })
-}
-
-function splitNullDelimited(output) {
-  return output.split('\0').filter(Boolean)
-}
-
-export function isRootCodeQualityPath(file) {
-  return !ROOT_CODE_QUALITY_IGNORED_PREFIXES.some((prefix) => file.startsWith(prefix))
-}
-
-function resolveBase(root, requestedBase) {
-  for (const candidate of [
-    requestedBase,
-    process.env.ORCA_CODE_QUALITY_BASE,
-    'origin/main',
-    'main'
-  ]) {
-    if (!candidate) {
-      continue
-    }
-    const result = spawnSync('git', ['rev-parse', '--verify', `${candidate}^{commit}`], {
-      cwd: root,
-      stdio: 'ignore'
-    })
-    if (result.status === 0) {
-      return candidate
-    }
-  }
-  throw new Error('Pass the pull request base SHA or make origin/main available locally.')
-}
-
-export function collectAddedLineRanges(
-  root,
-  requestedBase,
-  { includePath = (file) => isRootCodeQualityPath(file) && SOURCE_FILE_PATTERN.test(file) } = {}
-) {
-  // PR checkout HEAD is the merge commit: first parent identifies base without shallow-clone missing payload ancestry.
-  // Local branch tips still need merge-base to isolate their changes.
-  const comparisonBase =
-    resolvePullRequestDiffBase(root, null) ??
-    runGit(root, ['merge-base', resolveBase(root, requestedBase), 'HEAD']).trim()
-  const changedEntries = splitNullDelimited(
-    runGit(root, ['diff', '--name-status', '--find-renames', '-z', comparisonBase, '--'])
-  )
-  const changedFiles = []
-  const renamedSources = new Map()
-  for (let index = 0; index < changedEntries.length;) {
-    const status = changedEntries[index++]
-    const source = changedEntries[index++]
-    if (status.startsWith('R') || status.startsWith('C')) {
-      const destination = changedEntries[index++]
-      changedFiles.push(destination)
-      if (status.startsWith('R') && includePath(source)) {
-        renamedSources.set(destination, source)
-      }
-    } else if (status !== 'D') {
-      changedFiles.push(source)
-    }
-  }
-  const untrackedFiles = splitNullDelimited(
-    runGit(root, ['ls-files', '--others', '--exclude-standard', '-z'])
-  )
-  const rangesByFile = new Map()
-
-  for (const file of changedFiles) {
-    if (!includePath(file) || !existsSync(path.join(root, file))) {
-      continue
-    }
-    const source = renamedSources.get(file)
-    const paths = source ? [source, file] : [file]
-    const diff = runGit(root, [
-      '--literal-pathspecs',
-      'diff',
-      '--find-renames',
-      '--unified=0',
-      '--no-color',
-      comparisonBase,
-      '--',
-      ...paths
-    ])
-    const ranges = parseAddedLineRanges(diff)
-    if (ranges.length > 0) {
-      rangesByFile.set(file, ranges)
-    }
-  }
-
-  for (const file of untrackedFiles) {
-    const absolutePath = path.join(root, file)
-    if (!includePath(file) || !existsSync(absolutePath)) {
-      continue
-    }
-    const lineCount = readFileSync(absolutePath, 'utf8').split(/\r?\n/).length
-    rangesByFile.set(file, [{ start: 1, end: lineCount }])
-  }
-  return { comparisonBase, rangesByFile }
 }
 
 function parseOxlintOutput(stdout, label) {
@@ -303,11 +190,7 @@ function readBaseSourceBatch(root, comparisonBase, files) {
 
 function collectBaseSources(root, comparisonBase, files = null) {
   // Read all touched base paths including deletions/rename sources; split code may no longer exist under current paths.
-  const paths =
-    files ??
-    splitNullDelimited(
-      runGit(root, ['diff', '--name-only', '--no-renames', '-z', comparisonBase, '--'])
-    ).filter((file) => SOURCE_FILE_PATTERN.test(file))
+  const paths = files ?? collectChangedBaseSourcePaths(root, comparisonBase)
   const records = []
   for (let start = 0; start < paths.length; start += 32) {
     const batch = paths.slice(start, start + 32)

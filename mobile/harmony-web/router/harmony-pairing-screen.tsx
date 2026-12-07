@@ -11,6 +11,7 @@ import { useBackClaim } from '../../src/navigation/use-back-claim'
 import { PairingCodeInputModal } from '../../src/pairing/PairingCodeInputModal'
 import { PairingConfirmation } from '../../src/pairing/PairingConfirmation'
 import { resolvePairConfirmRouteState } from '../../src/pairing/pair-confirm-state'
+import { resolvePairingPeerIdentity } from '../../src/pairing/pairing-peer-identity'
 import { decodePairingUrl } from '../../src/pairing/pairing'
 import { getPairingScanErrorMessage } from '../../src/pairing/pairing-scan-error-message'
 import {
@@ -183,6 +184,7 @@ export function HarmonyPairingScreen({ pathname }: { pathname: string }) {
     const { offer } = state
     body = (
       <PairingConfirmation
+        peerIdentity={resolvePairingPeerIdentity(offer)}
         onConfirm={() => {
           if (!working.current && isCurrent()) {
             void pair(offer)

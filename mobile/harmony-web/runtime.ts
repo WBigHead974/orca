@@ -45,7 +45,7 @@ import {
 
 export type HarmonyHost = {
   client: RpcClient
-  clientId: string
+  clientId: string | null
   host: BridgeInitHost
   dispose: () => void
   readStatus: () => HostStatusReply | null
@@ -115,7 +115,7 @@ async function connectPairedHost(profile: HostProfile): Promise<HarmonyHost> {
 function openedHost(
   profile: HostProfile,
   client: RpcClient,
-  clientId: string,
+  clientId: string | null,
   status: HostStatusReply,
   release: () => void
 ): HarmonyHost {

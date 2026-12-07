@@ -5,7 +5,7 @@ import type {
 import type { MobileRelayPairingJournal } from './mobile-relay-pairing-journal'
 import type { HostProfile } from '../host-catalog/host-profile'
 import type { PairingOffer } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import { recordHostDescriptorFromStatus } from '../host-descriptors/host-descriptor-recorder'
+import type { recordHostDescriptorFromStatus } from '../host-descriptors/host-descriptor-recorder'
 import type { HostStatusReply } from '../transport/hosts/host-status-reply-schema'
 
 export function recordWinnerDescriptor(

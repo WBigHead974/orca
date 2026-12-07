@@ -46,6 +46,16 @@ Orca uses `FormExtensionAbility`, `formProvider.updateForm`, and `postCardAction
 
 The original widget build at `c1761771b5` passed device checks on a BRA-AL00 running HarmonyOS 7.0.0.111 (API 26). The system picker offered and rendered desktop 2×2 and negative-screen 2×4. Both opened the list. Two waiting sessions opened their respective tabs, including on a cold launch. Name visibility updated in both directions. Stopping the test host cleared stale counts and sent a cached row tap to the list. After reconnection, the negative screen showed the refreshed rows. Repeat the widget checks with the integrated HAP. API 12 hardware, a tablet, a clean unpaired install, large system text, and both color modes remain to be checked.
 
+## Upstream release history
+
+| iOS TestFlight build | Release workflow                                                         | Upstream source                                                                                  |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| 0.0.73 (3)           | [46770822905](https://github.com/stablyai/orca/actions/runs/46770822905) | [`8ab71e1412`](https://github.com/stablyai/orca/commit/8ab71e14123a14ad22f23ef282af796ef3a1eaa3) |
+| 0.0.73 (2)           | [46648846260](https://github.com/stablyai/orca/actions/runs/46648846260) | [`3e030a6995`](https://github.com/stablyai/orca/commit/3e030a6995190d6cd5ac5dd28f9485a5dd0739a7) |
+| 0.0.73 (1)           | [46615567007](https://github.com/stablyai/orca/actions/runs/46615567007) | [`cb4c07a715`](https://github.com/stablyai/orca/commit/cb4c07a7158f0c3e7173543d846de6596ec72a73) |
+
+The table records source integrations. The HarmonyOS package has its own version and build number. Native multi-photo terminal attachments from build 2 still need a HarmonyOS picker.
+
 ## Verify on a device
 
 Run `pnpm build:harmony-web` and `timeout 900 pnpm check:changed` from the repository root. To run only the HarmonyOS regression tests while iterating, use the mobile test command.

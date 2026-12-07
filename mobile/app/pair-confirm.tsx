@@ -5,6 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { ChevronLeft, CircleAlert } from 'lucide-react-native'
 import { PairingConfirmation } from '../src/pairing/PairingConfirmation'
 import { pairConfirmServerName } from '../src/pairing/pair-confirm-server-name'
+import { resolvePairingPeerIdentity } from '../src/pairing/pairing-peer-identity'
 import {
   resolvePairConfirmRouteState,
   type PairConfirmRouteState
@@ -31,7 +32,7 @@ import {
   PairingProgress,
   waitForBeat
 } from '../src/pairing/pairing-visuals'
-import { triggerSuccess } from '../src/platform/haptics/haptics'
+import { triggerError, triggerSuccess } from '../src/platform/haptics/haptics'
 import { getPairingFailureMessage } from '../src/pairing/pairing-failure-message'
 
 type Status = 'awaiting-confirm' | 'connecting' | 'error'
@@ -75,6 +76,7 @@ function PairConfirmContent({
   const activePairingAttemptRef = useRef<PreProfilePairingAttempt | null>(null)
 
   const offer = routeState.offer
+  const peerIdentity = offer ? resolvePairingPeerIdentity(offer) : null
   const resolvedStatus =
     status === 'awaiting-confirm' && routeState.kind === 'error' ? 'error' : status
   const resolvedErrorMessage =
@@ -166,6 +168,7 @@ function PairConfirmContent({
         return
       }
       console.warn('[pair-confirm] connect failed', err)
+      triggerError()
       setStatus('error')
       setErrorMessage(
         getPairingFailureMessage({
@@ -184,6 +187,7 @@ function PairConfirmContent({
     body = (
       <PairingConfirmation
         serverName={serverName}
+        peerIdentity={peerIdentity}
         onConfirm={() => void confirm()}
         onCancel={cancel}
       />

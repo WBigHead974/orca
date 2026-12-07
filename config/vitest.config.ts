@@ -14,14 +14,16 @@ import { filesSafeToShareWorker } from './scripts/test-runtime/execution-policy/
 import { gitSigningOffEnv } from './scripts/test-runtime/environment/vitest-git-signing-env.mjs'
 import RuntimeSequencer from './scripts/test-runtime/execution-policy/vitest-runtime-sequencer.mjs'
 import { getNodeRuntimeInclude } from './scripts/test-runtime/sqlite-admission/vitest-node-runtime-files.mjs'
+import { createRunFilterMatcher } from './scripts/test-runtime/sqlite-admission/vitest-sqlite-runtime-scan.mjs'
 import { nodeRuntimePool } from './scripts/test-runtime/node-worker/vitest-node-runtime-pool.ts'
 import { readRunFilters } from './scripts/test-runtime/execution-policy/vitest-run-filters.mjs'
 import { createWorkspaceSourceResolver } from './scripts/workspace/source-exports/workspace-source-exports.mjs'
 import { moduleCacheResolutionKey } from './scripts/test-runtime/module-cache/vitest-module-cache-resolution-key.ts'
 import { vitestReactCompiler } from './build-plugins/vitest-react-compiler.ts'
 
+const runFilters = readRunFilters()
 const nodeRuntimeInclude = process.versions.bun
-  ? getNodeRuntimeInclude({ filters: readRunFilters() })
+  ? getNodeRuntimeInclude({ filters: runFilters })
   : []
 const balancedShards = process.env.ORCA_BALANCE_UNIT_SHARDS === '1'
 // An Orca terminal publishes its WSL hosts gate to children; empty reads as unset, so tests resolve their own.
@@ -105,7 +107,7 @@ const transforms = {
     ORCA_FEATURE_WALL_ENABLED: 'true',
     // Why: tests only interpolate it; they must not depend on the checkout's HEAD.
     ORCA_BUILD_COMMIT: JSON.stringify('0'.repeat(40)),
-    // A dark switch set to 'main' in the env (`ORCA_LAYOUT_OWNER=main pnpm vitest`) is on in tests.
+    // A dark switch set to 'main' in the env (`ORCA_SIDEBAR_INPUTS=main pnpm vitest`) is on in tests.
     ...createRequire(import.meta.url)('./dark-build-switches.cjs').turnedOnDarkBuildDefines()
   },
   resolve: {
@@ -194,6 +196,7 @@ export default defineConfig(() => {
   // corruption (0xC0000374); production code loads them lazily, so the file scan can't see them.
   const runtimeProject = process.versions.bun ? bunProject : nodeProject
   const nodeRuntimeFiles = new Set(nodeRuntimeInclude.map((file) => file.replaceAll('\\', '/')))
+  const matchesRunFilter = runFilters ? createRunFilterMatcher(runFilters) : () => true
   const sharedWorkerFiles =
     process.env.ORCA_VITEST_ISOLATE_EVERY_FILE === '1' || process.platform === 'win32'
       ? []
@@ -201,7 +204,7 @@ export default defineConfig(() => {
           process.cwd(),
           globSync(UNIT_INCLUDE, { exclude: testOptions.exclude })
             .map((file) => file.replaceAll('\\', '/'))
-            .filter((file) => !nodeRuntimeFiles.has(file)),
+            .filter((file) => !nodeRuntimeFiles.has(file) && matchesRunFilter(file)),
           [
             { find: '@renderer', replacement: resolve('src/renderer/src') },
             { find: '@', replacement: resolve('src/renderer/src') }

@@ -39,7 +39,7 @@ export function HarmonyRpcClientProvider({ children }: { children: ReactNode }) 
 export function acquireHarmonyHostClient(
   host: HostProfile,
   acquisition: HostClientAcquisition
-): Promise<{ client: RpcClient; clientId: string }> {
+): Promise<{ client: RpcClient; clientId: string | null }> {
   if (!activePool) {
     return Promise.reject(new Error('Harmony RPC pool is not mounted'))
   }
@@ -49,7 +49,7 @@ export function acquireHarmonyHostClient(
   if (client) {
     return Promise.resolve({
       client,
-      clientId: harmonyClientId(client)
+      clientId: pool.getClientId(host.id)
     })
   }
   return new Promise((resolve, reject) => {
@@ -66,7 +66,7 @@ export function acquireHarmonyHostClient(
         unsubscribe()
         resolve({
           client: connected,
-          clientId: harmonyClientId(connected)
+          clientId: pool.getClientId(host.id)
         })
       } else if (state === 'disconnected') {
         window.clearTimeout(timeout)
@@ -93,14 +93,4 @@ export function releaseHarmonyHostClient(
 
 export function refreshHarmonyHostClient(hostId: string): void {
   void activePool?.refreshHostClient(hostId)
-}
-
-const clientIds = new WeakMap<RpcClient, string>()
-function harmonyClientId(client: RpcClient): string {
-  let clientId = clientIds.get(client)
-  if (!clientId) {
-    clientId = crypto.randomUUID()
-    clientIds.set(client, clientId)
-  }
-  return clientId
 }

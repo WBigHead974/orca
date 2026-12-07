@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { makeTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
+import { makeTestBotItem } from '../../../../../shared/bots/bot-item.test-fixture'
+import { makeTestBot } from '../../../../../shared/bots/bot.test-fixture'
+import type { AgentPaneThread } from '../threads/activity-thread-types'
+import type { ActivityInboxEntry } from './activity-inbox-entries'
+import {
+  filterActivityInboxEntries,
+  matchesActivityInboxSearch,
+  matchesActivityInboxStatusFilter
+} from './activity-inbox-filters'
+import { keptListedOnOpen, needsActivityInboxAttention } from './activity-inbox-entry-state'
+
+function makeAgentEntry(
+  overrides: {
+    state?: 'done' | 'waiting' | 'blocked'
+    outcome?: 'success' | 'failure'
+    paneTitle?: string
+    responsePreview?: string
+    branch?: string
+    displayName?: string
+    ask?: boolean
+    todo?: true
+    read?: boolean
+    botName?: string
+  } = {}
+): ActivityInboxEntry {
+  const state = overrides.state ?? 'done'
+  const paneEntry = {
+    state,
+    prompt: 'Check build logs',
+    updatedAt: 1_000,
+    stateStartedAt: 900,
+    agentType: 'claude' as const,
+    paneKey: 'tab-1:leaf-1',
+    terminalTitle: 'claude',
+    stateHistory: [],
+    ...(overrides.outcome
+      ? {
+          mainAgent: {
+            state: 'done' as const,
+            outcome: overrides.outcome,
+            stateStartedAt: 900
+          }
+        }
+      : {})
+  }
+  const worktree = makeWorktree({
+    id: 'repo::wt',
+    repoId: 'repo',
+    branch: overrides.branch ?? 'qa-pr-55196-mac-stable-qg',
+    displayName: overrides.displayName ?? 'qa-pr-55196-mac-stable-qg'
+  })
+  const thread: AgentPaneThread = {
+    paneKey: 'tab-1:leaf-1',
+    paneTitle: overrides.paneTitle ?? 'PR 55196 stable QA lead',
+    worktree,
+    repo: null,
+    tab: makeTab({
+      id: 'tab-1',
+      worktreeId: worktree.id,
+      title: overrides.paneTitle ?? 'PR 55196 stable QA lead'
+    }),
+    agentType: 'claude' as const,
+    currentAgentState: state === 'done' ? null : state,
+    currentAgentEntry: state === 'done' ? null : paneEntry,
+    paneEntry,
+    responsePreview: overrides.responsePreview ?? 'The seeded chat is running on the Linux host.',
+    latestTimestamp: 1_000,
+    latestEvent: null,
+    events: [],
+    unread: !(overrides.read ?? false)
+  }
+
+  return {
+    kind: 'agent',
+    key: 'agent:tab-1:leaf-1',
+    at: 1_000,
+    thread,
+    ask: overrides.ask ?? false,
+    read: overrides.read ?? false,
+    ...(overrides.todo ? { todo: true } : {}),
+    bot: overrides.botName ? makeTestBot({ name: overrides.botName }) : null
+  }
+}
+
+describe('matchesActivityInboxStatusFilter', () => {
+  it('matches all entries for "all"', () => {
+    const done = makeAgentEntry({ state: 'done' })
+    const failed = makeAgentEntry({ state: 'done', outcome: 'failure' })
+    const waiting = makeAgentEntry({ state: 'waiting', ask: true, todo: true })
+    expect(matchesActivityInboxStatusFilter(done, 'all')).toBe(true)
+    expect(matchesActivityInboxStatusFilter(failed, 'all')).toBe(true)
+    expect(matchesActivityInboxStatusFilter(waiting, 'all')).toBe(true)
+  })
+
+  it('distinguishes done, failed, and attention agent rows', () => {
+    const done = makeAgentEntry({ state: 'done' })
+    const failed = makeAgentEntry({ state: 'done', outcome: 'failure' })
+    const waiting = makeAgentEntry({ state: 'waiting', ask: true, todo: true })
+
+    expect(matchesActivityInboxStatusFilter(done, 'done')).toBe(true)
+    expect(matchesActivityInboxStatusFilter(done, 'failed')).toBe(false)
+    expect(matchesActivityInboxStatusFilter(done, 'attention')).toBe(false)
+
+    expect(matchesActivityInboxStatusFilter(failed, 'failed')).toBe(true)
+    expect(matchesActivityInboxStatusFilter(failed, 'done')).toBe(false)
+    expect(matchesActivityInboxStatusFilter(failed, 'attention')).toBe(false)
+
+    expect(matchesActivityInboxStatusFilter(waiting, 'attention')).toBe(true)
+    expect(matchesActivityInboxStatusFilter(waiting, 'done')).toBe(false)
+    expect(matchesActivityInboxStatusFilter(waiting, 'failed')).toBe(false)
+  })
+
+  it('classifies bot items and access requests under attention', () => {
+    const itemEntry: ActivityInboxEntry = {
+      kind: 'item',
+      key: 'item:1',
+      at: 1_000,
+      read: false,
+      bot: makeTestBot({ name: 'Eng - Jeff Dean' }),
+      item: makeTestBotItem(42, { uid: 'u1', title: 'Review PR #42', lastActivityAt: 1_000 })
+    }
+    const accessEntry: ActivityInboxEntry = {
+      kind: 'access',
+      key: 'access:1',
+      at: 1_000,
+      bot: null,
+      request: {
+        hostId: 'local',
+        requestId: 'r1',
+        botId: 'bot-1',
+        source: 'slack',
+        workspaceId: 'workspace-1',
+        workspaceName: 'Test workspace',
+        createdAt: 1_000,
+        expiresAt: 2_000,
+        requester: { id: 'user-1', name: 'Brennan', handle: 'brennan', detail: 'Brennan' }
+      }
+    }
+
+    expect(matchesActivityInboxStatusFilter(itemEntry, 'attention')).toBe(true)
+    expect(matchesActivityInboxStatusFilter(itemEntry, 'done')).toBe(false)
+    expect(matchesActivityInboxStatusFilter(accessEntry, 'attention')).toBe(true)
+    expect(matchesActivityInboxStatusFilter(accessEntry, 'failed')).toBe(false)
+  })
+})
+
+describe('matchesActivityInboxSearch', () => {
+  it('matches case-insensitively across title, preview, branch, and bot name', () => {
+    const entry = makeAgentEntry({
+      paneTitle: 'PR 55196 stable QA lead',
+      responsePreview: 'The seeded chat is running on the Linux host.',
+      branch: 'qa-pr-55196-mac-stable-qg',
+      botName: 'QA Bot'
+    })
+
+    expect(matchesActivityInboxSearch(entry, '')).toBe(true)
+    expect(matchesActivityInboxSearch(entry, '55196')).toBe(true)
+    expect(matchesActivityInboxSearch(entry, 'linux host')).toBe(true)
+    expect(matchesActivityInboxSearch(entry, 'mac-stable')).toBe(true)
+    expect(matchesActivityInboxSearch(entry, 'qa bot')).toBe(true)
+    expect(matchesActivityInboxSearch(entry, 'unrelated-term')).toBe(false)
+  })
+})
+
+function makeItemEntry(
+  key: string,
+  overrides: { read?: boolean; todo?: true; gone?: true } = {}
+): ActivityInboxEntry {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a partial fixture holding only the fields the filters read.
+  return {
+    kind: 'item',
+    key,
+    at: 1_000,
+    read: overrides.read ?? false,
+    ...(overrides.todo ? { todo: true } : {}),
+    ...(overrides.gone ? { gone: true } : {}),
+    bot: { id: 'bot-1', hostId: 'local', name: 'Seeded bot' },
+    item: { uid: key, number: 7, title: 'Seeded item', lastActivityAt: 1_000 }
+  } as unknown as ActivityInboxEntry
+}
+
+function makeAccessEntry(overrides: { gone?: true } = {}): ActivityInboxEntry {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a partial fixture holding only the fields the filters read.
+  return {
+    kind: 'access',
+    key: 'access:1',
+    at: 1_000,
+    bot: null,
+    ...(overrides.gone ? { gone: true } : {}),
+    request: {
+      hostId: 'local',
+      requestId: 'r1',
+      botId: 'bot-1',
+      source: 'slack',
+      createdAt: 1_000,
+      expiresAt: 2_000,
+      requester: { name: 'Seeded requester', handle: 'seeded' }
+    }
+  } as unknown as ActivityInboxEntry
+}
+
+const unreadsOnly = (
+  entries: readonly ActivityInboxEntry[],
+  kept: ReadonlySet<string> = new Set()
+): string[] =>
+  filterActivityInboxEntries(entries, {
+    unreadsOnly: true,
+    keptWhileUnreadsOnly: kept,
+    statusFilter: 'all',
+    searchQuery: ''
+  }).map((entry) => entry.key)
+
+describe('needsActivityInboxAttention', () => {
+  it("keeps a bot's Needs you item, read or not, as its Home counts it", () => {
+    expect(needsActivityInboxAttention(makeItemEntry('item:unread'))).toBe(true)
+    expect(needsActivityInboxAttention(makeItemEntry('item:read', { read: true }))).toBe(true)
+    expect(
+      needsActivityInboxAttention(makeItemEntry('item:legacy', { read: true, todo: true }))
+    ).toBe(true)
+  })
+
+  it('keeps to-dos and unread news, and lets read news go', () => {
+    expect(needsActivityInboxAttention(makeAccessEntry())).toBe(true)
+    expect(
+      needsActivityInboxAttention(
+        makeAgentEntry({ state: 'waiting', ask: true, todo: true, read: true })
+      )
+    ).toBe(true)
+    expect(needsActivityInboxAttention(makeAgentEntry({ state: 'done' }))).toBe(true)
+    expect(needsActivityInboxAttention(makeAgentEntry({ state: 'done', read: true }))).toBe(false)
+  })
+})
+
+describe('filterActivityInboxEntries', () => {
+  it('lists every Needs you item under Unreads, read ones too, and drops read outcomes', () => {
+    const entries = [
+      makeItemEntry('item:unread'),
+      makeItemEntry('item:read', { read: true }),
+      makeItemEntry('item:legacy', { read: true, todo: true }),
+      makeAgentEntry({ state: 'done', read: true }),
+      makeAccessEntry()
+    ]
+    expect(unreadsOnly(entries)).toEqual(['item:unread', 'item:read', 'item:legacy', 'access:1'])
+  })
+
+  it('keeps a blocked agent and an unread outcome under Unreads', () => {
+    const blocked = {
+      ...makeAgentEntry({ state: 'blocked', ask: true, todo: true, read: true }),
+      key: 'agent:blocked'
+    }
+    const outcome = { ...makeAgentEntry({ state: 'done' }), key: 'agent:outcome' }
+    expect(unreadsOnly([blocked, outcome])).toEqual(['agent:blocked', 'agent:outcome'])
+  })
+
+  it('drops a gone row under Unreads unless it was read there this visit', () => {
+    const goneItem = makeItemEntry('item:gone', { read: true, gone: true })
+    const goneUnread = makeItemEntry('item:gone-unread', { gone: true })
+    const goneAccess = makeAccessEntry({ gone: true })
+    expect(unreadsOnly([goneItem, goneUnread, goneAccess])).toEqual([])
+    expect(unreadsOnly([goneItem, goneUnread], new Set(['item:gone']))).toEqual(['item:gone'])
+    // A read outcome kept this visit stays too.
+    const readOutcome = makeAgentEntry({ state: 'done', read: true })
+    expect(unreadsOnly([readOutcome], new Set([readOutcome.key]))).toEqual([readOutcome.key])
+  })
+
+  it('lists everything with Unreads off', () => {
+    const entries = [
+      makeItemEntry('item:read', { read: true }),
+      makeItemEntry('item:gone', { read: true, gone: true }),
+      makeAgentEntry({ state: 'done', read: true })
+    ]
+    expect(
+      filterActivityInboxEntries(entries, {
+        unreadsOnly: false,
+        keptWhileUnreadsOnly: new Set(),
+        statusFilter: 'all',
+        searchQuery: ''
+      })
+    ).toHaveLength(3)
+  })
+})
+
+describe('keptListedOnOpen', () => {
+  // Opened under Unreads, then answered in its popover: the row is gone, and only being kept holds it listed.
+  const shownOnceGone = (opened: ActivityInboxEntry): string[] => {
+    const gone: ActivityInboxEntry = { ...opened, gone: true }
+    return unreadsOnly([gone], new Set(keptListedOnOpen(opened)))
+  }
+
+  it('keeps an opened bot item listed once answered, whether it was read or not', () => {
+    expect(shownOnceGone(makeItemEntry('item:read', { read: true }))).toEqual(['item:read'])
+    expect(shownOnceGone(makeItemEntry('item:unread'))).toEqual(['item:unread'])
+    expect(shownOnceGone(makeItemEntry('item:legacy', { read: true, todo: true }))).toEqual([
+      'item:legacy'
+    ])
+  })
+
+  it('keeps an opened agent listed, and no access request', () => {
+    const agent = makeAgentEntry({ state: 'waiting', ask: true, todo: true, read: true })
+    expect(keptListedOnOpen(agent)).toEqual([agent.key])
+    expect(shownOnceGone(agent)).toEqual([agent.key])
+    expect(keptListedOnOpen(makeAccessEntry())).toEqual([])
+  })
+})
