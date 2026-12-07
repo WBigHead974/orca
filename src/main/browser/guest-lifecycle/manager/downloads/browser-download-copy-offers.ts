@@ -9,15 +9,17 @@ import { LOCAL_READ_OPEN_FLAGS } from '../../../../filesystem/local-file-io/loca
 const OFFER_UNCLAIMED_MS = 2 * 60_000
 // Past this a download gets no offer: hours over a slow link.
 export const BROWSER_DOWNLOAD_COPY_MAX_BYTES = 4 * 1024 * 1024 * 1024
-// Each is a path and a timer; a page downloading in a loop evicts its oldest offers.
+// Bound open files even if a page keeps downloading without claiming any copies.
 const MAX_OFFERS = 64
+
+type SavedFileIdentity = Pick<Stats, 'dev' | 'ino' | 'size' | 'mtimeMs'>
 
 /** A finished download this host saved, which one paired device may copy once. */
 type CopyOffer = {
   pairedDeviceId: string
   savePath: string
-  // The file as it was saved; a file swapped in at that path since is refused.
-  identity: Pick<Stats, 'dev' | 'ino' | 'size' | 'mtimeMs'>
+  handle: FileHandle
+  identity: SavedFileIdentity
   expiry: NodeJS.Timeout
 }
 
@@ -31,20 +33,29 @@ export async function offerBrowserDownloadCopy(
   pairedDeviceId: string,
   savePath: string
 ): Promise<string | null> {
-  let stats: Stats
-  try {
-    stats = await lstat(savePath)
-  } catch {
+  const stats = await lstat(savePath).catch(() => null)
+  if (!stats?.isFile() || stats.size > BROWSER_DOWNLOAD_COPY_MAX_BYTES) {
     return null
   }
-  if (!stats.isFile() || stats.size > BROWSER_DOWNLOAD_COPY_MAX_BYTES) {
+  // Keep the original file open so its inode cannot be reused while the offer is pending.
+  const handle = await open(savePath, LOCAL_READ_OPEN_FLAGS | (constants.O_NOFOLLOW ?? 0)).catch(
+    () => null
+  )
+  if (!handle) {
+    return null
+  }
+  const identity = { dev: stats.dev, ino: stats.ino, size: stats.size, mtimeMs: stats.mtimeMs }
+  const opened = await handle.stat().catch(() => null)
+  if (!opened || !matchesSavedFile(opened, identity)) {
+    await closeOfferHandle(handle)
     return null
   }
   const copyId = randomUUID()
   offers.set(copyId, {
     pairedDeviceId,
     savePath,
-    identity: { dev: stats.dev, ino: stats.ino, size: stats.size, mtimeMs: stats.mtimeMs },
+    handle,
+    identity,
     expiry: expireOffer(copyId)
   })
   for (const oldestId of offers.keys()) {
@@ -69,24 +80,14 @@ export async function claimBrowserDownloadCopy(
     )
   }
   // One-time: a second stream or a replay can't take the file too.
-  forgetOffer(copyId)
-  // No link may stand in for the saved file, and a pipe put there can't hang the open.
-  const handle = await open(
-    offer.savePath,
-    LOCAL_READ_OPEN_FLAGS | (constants.O_NOFOLLOW ?? 0)
-  ).catch(() => {
-    throw new BrowserError('browser_error', 'The download could not be read on the server.')
-  })
+  offers.delete(copyId)
+  clearTimeout(offer.expiry)
+  const { handle, identity } = offer
   try {
-    const stats = await handle.stat()
-    const { identity } = offer
-    if (
-      !stats.isFile() ||
-      stats.dev !== identity.dev ||
-      stats.ino !== identity.ino ||
-      stats.size !== identity.size ||
-      stats.mtimeMs !== identity.mtimeMs
-    ) {
+    const stats = await lstat(offer.savePath).catch(() => {
+      throw new BrowserError('browser_error', 'The download could not be read on the server.')
+    })
+    if (!matchesSavedFile(stats, identity)) {
       throw new BrowserError(
         'browser_error',
         'The download changed on the server after it was saved. Download it again.'
@@ -94,7 +95,7 @@ export async function claimBrowserDownloadCopy(
     }
     return { handle, size: identity.size, mtimeMs: identity.mtimeMs }
   } catch (error) {
-    await handle.close().catch(() => {})
+    await closeOfferHandle(handle)
     throw error
   }
 }
@@ -112,7 +113,7 @@ export function releaseBrowserDownloadCopy(
 }
 
 function expireOffer(copyId: string): NodeJS.Timeout {
-  return setTimeout(() => offers.delete(copyId), OFFER_UNCLAIMED_MS).unref()
+  return setTimeout(() => forgetOffer(copyId), OFFER_UNCLAIMED_MS).unref()
 }
 
 function forgetOffer(copyId: string): void {
@@ -120,5 +121,20 @@ function forgetOffer(copyId: string): void {
   if (offer) {
     clearTimeout(offer.expiry)
     offers.delete(copyId)
+    void closeOfferHandle(offer.handle)
   }
+}
+
+function matchesSavedFile(stats: Stats, identity: SavedFileIdentity): boolean {
+  return (
+    stats.isFile() &&
+    stats.dev === identity.dev &&
+    stats.ino === identity.ino &&
+    stats.size === identity.size &&
+    stats.mtimeMs === identity.mtimeMs
+  )
+}
+
+function closeOfferHandle(handle: FileHandle): Promise<void> {
+  return handle.close().catch(() => {})
 }

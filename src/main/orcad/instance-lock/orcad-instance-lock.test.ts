@@ -10,7 +10,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, parse } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type * as NodeFs from 'node:fs'
 import {
@@ -183,12 +183,13 @@ describe('acquireOrcadInstanceLock', () => {
     }
   )
 
-  // Root owns /tmp, so this wrong-owner fixture requires a non-root caller.
   it.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
     'refuses a data root owned by another uid',
     () => {
       const root = makeRoot()
-      expect(() => acquireOrcadInstanceLock('/tmp', hooks())).toThrow(
+      const foreignRoot = parse(root).root
+      expect(statSync(foreignRoot).uid).not.toBe(process.getuid?.())
+      expect(() => acquireOrcadInstanceLock(foreignRoot, hooks())).toThrow(
         expect.objectContaining({ code: 'orcad_data_root_wrong_owner' })
       )
       expect(acquireOrcadInstanceLock(root, hooks()).record.identity).toBe('uid-1000')

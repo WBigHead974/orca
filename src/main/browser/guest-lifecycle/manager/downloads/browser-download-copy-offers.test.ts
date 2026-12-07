@@ -136,7 +136,9 @@ describe('browser download copy offers', () => {
     const copyId = (await offerBrowserDownloadCopy('desk-a', savePath))!
     await rm(savePath)
     await writeFile(savePath, 'other!')
-    await expect(claimBrowserDownloadCopy('desk-a', copyId)).rejects.toThrow()
+    await expect(
+      claimBrowserDownloadCopy('desk-a', copyId).then(({ handle }) => handle.close())
+    ).rejects.toThrow(/changed on the server/)
   })
 
   // Windows needs a privilege to make links.
