@@ -71,6 +71,7 @@ async function createRestartHarness(input: {
   }[]
   answerWaitMs: number
   fastDispatchedTimeout?: true
+  onAnsweredSettlementWait?: (sessionId: string, completed: number) => void
   onPublishStatus?: (sessionId: string, phase: string | undefined) => void
 }) {
   const root = await mkdtemp(join(tmpdir(), 'orca-restart-deadline-'))
@@ -333,9 +334,6 @@ async function createRestartHarness(input: {
       },
       waitForSendSettlement: (sessionId, clientMessageId, options) => {
         activeSettlementWaits += 1
-        if ((options.until ?? 'answered') === 'answered') {
-          answeredSettlementWaits.set(sessionId, (answeredSettlementWaits.get(sessionId) ?? 0) + 1)
-        }
         return settlement
           .wait(
             sessionId,
@@ -346,6 +344,11 @@ async function createRestartHarness(input: {
           )
           .finally(() => {
             activeSettlementWaits -= 1
+            if ((options.until ?? 'answered') === 'answered') {
+              const completed = (answeredSettlementWaits.get(sessionId) ?? 0) + 1
+              answeredSettlementWaits.set(sessionId, completed)
+              input.onAnsweredSettlementWait?.(sessionId, completed)
+            }
           })
       }
     },
@@ -760,36 +763,48 @@ describe('restart resume bounded post-handover deadline invariants', () => {
     expect(performance.now() - terminalStart).toBeLessThan(1_000)
 
     const pendingIds = ['chat-pool-delayed-accept', 'chat-pool-hang'] as const
+    const answerBudgetMs = 400
+    const firstRetryMs = 50
+    const completedWaits = new Map<
+      string,
+      {
+        first: PromiseWithResolvers<void>
+        retry: PromiseWithResolvers<void>
+      }
+    >()
+    for (const sessionId of pendingIds) {
+      completedWaits.set(sessionId, {
+        first: Promise.withResolvers<void>(),
+        retry: Promise.withResolvers<void>()
+      })
+    }
     const pendingHarness = await createRestartHarness({
       sessions: pendingIds.map((sessionId) => ({ sessionId, behavior: 'hang', queuedPause: true })),
-      answerWaitMs: 400
+      answerWaitMs: answerBudgetMs,
+      onAnsweredSettlementWait: (sessionId, completed) => {
+        const waits = completedWaits.get(sessionId)
+        if (completed === 1) {
+          waits?.first.resolve()
+        } else if (completed === 2) {
+          waits?.retry.resolve()
+        }
+      }
     })
+    // Keep the answer deadline independent of SQLite worker and assertion scheduling.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     fillPool(pendingHarness.settlement)
 
-    const pendingStart = performance.now()
     const runPromise = pendingHarness.restartResume.continueAfterRestart(
       undefined,
       'owner-pool-pending'
     )
     try {
-      await vi.waitFor(
-        async () => {
-          for (const sessionId of pendingIds) {
-            expect(pendingHarness.handedOverSessions.has(sessionId)).toBe(true)
-            const item = pendingHarness.byId.get(sessionId)!
-            const state = (await item.journal.reads.submission(item.clientMessageId!))
-              ?.dispatchState
-            expect(
-              (pendingHarness.answeredSettlementWaits.get(sessionId) ?? 0) >= 2 ||
-                state !== 'pending'
-            ).toBe(true)
-          }
-        },
-        { interval: 10 }
-      )
+      await Promise.all([...completedWaits.values()].map(({ first }) => first.promise))
+      await vi.advanceTimersByTimeAsync(firstRetryMs)
+      await Promise.all([...completedWaits.values()].map(({ retry }) => retry.promise))
       for (const sessionId of pendingIds) {
         const item = pendingHarness.byId.get(sessionId)!
-        expect(pendingHarness.answeredSettlementWaits.get(sessionId)).toBeGreaterThanOrEqual(2)
+        expect(pendingHarness.handedOverSessions.has(sessionId)).toBe(true)
         expect((await item.journal.reads.submission(item.clientMessageId!))?.dispatchState).toBe(
           'pending'
         )
@@ -815,15 +830,19 @@ describe('restart resume bounded post-handover deadline invariants', () => {
         pendingHarness.settlementJournal('chat-pool-delayed-accept')
       )
 
+      const hangItem = pendingHarness.byId.get('chat-pool-hang')!
+      await vi.advanceTimersByTimeAsync(answerBudgetMs - firstRetryMs - 1)
+      expect(
+        (await hangItem.journal.reads.submission(hangItem.clientMessageId!))?.dispatchState
+      ).toBe('pending')
+      await vi.advanceTimersByTimeAsync(1)
       const pendingResult = await runPromise
       const pendingBySession = new Map(pendingResult.continued.map((e) => [e.sessionId, e.outcome]))
       expect(pendingBySession.get('chat-pool-delayed-accept')).toBe('continued')
       expect(pendingBySession.get('chat-pool-hang')).toBe('unknown')
-      expect(performance.now() - pendingStart).toBeGreaterThanOrEqual(300)
       expect(
         (await delayedItem.journal.reads.submission(delayedItem.clientMessageId!))?.dispatchState
       ).toBe('accepted')
-      const hangItem = pendingHarness.byId.get('chat-pool-hang')!
       const hangSub = await hangItem.journal.reads.submission(hangItem.clientMessageId!)
       expect(hangSub?.dispatchState).toBe('unknown')
       expect(hangSub?.reason).toBe(RESTART_CONTINUATION_UNANSWERED)
@@ -835,6 +854,9 @@ describe('restart resume bounded post-handover deadline invariants', () => {
         ).toBe(false)
       }
     } finally {
+      pendingHarness.settlement.closeAll()
+      await vi.advanceTimersByTimeAsync(answerBudgetMs)
+      vi.useRealTimers()
       await runPromise.catch(() => undefined)
     }
   })
