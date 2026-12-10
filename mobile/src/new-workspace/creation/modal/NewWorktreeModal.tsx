@@ -75,7 +75,6 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     openExternalUrl,
     onCreated,
     onClose,
-    closeOnCreate = true,
     folderLaunch
   } = props
   const desktopDefaultHost = useDesktopDefaultWorktreeHost(hostId)
@@ -221,7 +220,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
       setNote((current) => (current === note ? '' : current))
       onCreated(worktreeId, name, warning, repoServer)
     },
-    onClose: closeOnCreate ? onClose : undefined,
+    onClose: props.closeOnCreate === false ? undefined : onClose,
     ...(folderLaunch
       ? {
           folderLaunch: {
@@ -242,7 +241,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     agent: agentSelection.selectedAgent.id,
     setError,
     onCreated,
-    onClose: closeOnCreate ? onClose : undefined
+    onClose: props.closeOnCreate === false ? undefined : onClose
   })
   const sourceAvailability: SmartModeAvailabilityInput = {
     textOnly: group != null || (selectedRepo != null && !selectedRepoIsGit),

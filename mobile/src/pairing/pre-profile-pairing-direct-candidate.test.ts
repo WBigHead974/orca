@@ -10,6 +10,7 @@ vi.mock('expo-crypto', () => ({
 }))
 vi.mock('expo-constants', () => ({ default: {} }))
 vi.mock('../host-credentials/pairing-keychain', () => ({
+  hasNativePairingKeychain: true,
   deletePairingKeychainItem: vi.fn(),
   readPairingKeychainItem: vi.fn(),
   writePairingKeychainItem: vi.fn()
