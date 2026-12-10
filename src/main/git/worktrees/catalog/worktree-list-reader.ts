@@ -2,7 +2,10 @@ import {
   throwIfSignalAborted,
   waitForPromiseWithSignal
 } from '../../../../shared/concurrency/abort-signal-reason'
-import { annotateWorktreeLocksFromAdmin } from '../../../../shared/git/worktrees/git-worktree-admin'
+import {
+  annotateWorktreeLocksFromAdmin,
+  resolveRelativeWorktreeRows
+} from '../../../../shared/git/worktrees/git-worktree-admin'
 import { stat } from 'node:fs/promises'
 import type { GitWorktreeInfo } from '../../../../shared/worktree/types'
 import { toWslExecutionSpace } from '../../../../shared/file-access/wsl-paths'
@@ -218,7 +221,11 @@ export async function readWorktreeList(
           )
           return normalizeMainWorktreePath(
             repoPath,
-            parseWorktreeList(stdout, { nulDelimited: true }),
+            await resolveRelativeWorktreeRows(
+              repoPath,
+              parseWorktreeList(stdout, { nulDelimited: true }),
+              options
+            ),
             options
           )
         },
@@ -230,7 +237,7 @@ export async function readWorktreeList(
           )
           const normalized = await normalizeMainWorktreePath(
             repoPath,
-            parseWorktreeList(stdout),
+            await resolveRelativeWorktreeRows(repoPath, parseWorktreeList(stdout), options),
             options
           )
           // Git <2.31 omits prunable fields; verify linked paths rather than trusting stale registrations.

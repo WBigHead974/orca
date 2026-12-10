@@ -23,6 +23,7 @@ const ADMIN_READ_CONCURRENCY = 8
 
 type WorktreeAdminDirectory = {
   gitDir: string
+  backlink?: string
   gitFilePath?: string
   worktreePath?: string
   isMain?: true
@@ -87,13 +88,42 @@ async function readWorktreeAdminDirectories(
       const target = gitdir && resolveGitMetadataPath(gitDir, gitdir, options)
       return {
         gitDir,
-        ...(target
-          ? { gitFilePath: target, worktreePath: hostPathLib(options.platform).dirname(target) }
+        ...(gitdir && target
+          ? {
+              backlink: gitdir.trimEnd(),
+              gitFilePath: target,
+              worktreePath: hostPathLib(options.platform).dirname(target)
+            }
           : {})
       }
     }
   )
   return [{ gitDir: commonDir, isMain: true }, ...linked]
+}
+
+export async function resolveRelativeWorktreeRows(
+  repoPath: string,
+  worktrees: GitWorktreeInfo[],
+  options: GitAdminReadOptions = {}
+): Promise<GitWorktreeInfo[]> {
+  const pathLib = hostPathLib(options.platform)
+  if (!worktrees.some((row) => !row.isMainWorktree && !pathLib.isAbsolute(row.path))) {
+    return worktrees
+  }
+
+  // Older Git prints the relative backlink verbatim, minus the trailing /.git.
+  const paths = new Map<string, string | undefined>()
+  for (const entry of await readWorktreeAdminDirectories(repoPath, options, true)) {
+    const { backlink, worktreePath } = entry
+    if (backlink?.endsWith('/.git') && worktreePath) {
+      const rowPath = backlink.slice(0, -'/.git'.length)
+      paths.set(rowPath, paths.has(rowPath) ? undefined : worktreePath)
+    }
+  }
+  return worktrees.map((row) => {
+    const resolved = !row.isMainWorktree && !pathLib.isAbsolute(row.path) && paths.get(row.path)
+    return resolved ? { ...row, path: resolved } : row
+  })
 }
 
 /** Recheck that a previously resolved admin directory still points back to the same worktree path. */

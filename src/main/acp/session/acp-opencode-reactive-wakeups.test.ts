@@ -10,7 +10,11 @@ import { StructuredAgentSessionAdapterRouter } from '../../native-chat/agent-ses
 import { StructuredAgentRegistry } from '../../native-chat/agent-session-wire/providers/structured-agent-registry'
 import { acpLaunchSpecFor } from '../launch/acp-launch-registry'
 import { FakeAcpChild } from '../process/testing/acp-scripted-connection.test-fixture'
-import { AcpScriptedAgent } from '../process/testing/acp-scripted-agent.test-support'
+import {
+  AcpScriptedAgent,
+  deferred,
+  type FakeFrame
+} from '../process/testing/acp-scripted-agent.test-support'
 import { acpStructuredAgentDefinition } from './acp-structured-agent-definitions'
 import { AcpStructuredSessionAdapter } from './acp-structured-session-adapter'
 
@@ -30,6 +34,7 @@ describe('OpenCode reactive wakeups', () => {
     const warnings: unknown[] = []
     const completions: string[] = []
     let onLoad = () => {}
+    let onPrompt: ((agent: AcpScriptedAgent, frame: FakeFrame) => void) | undefined
     let host: StructuredAgentSessionHost | undefined
     const warn = (message: string, details?: Record<string, unknown>) =>
       details?.scope === 'acp-history-catch-up' && warnings.push({ message, details })
@@ -70,6 +75,7 @@ describe('OpenCode reactive wakeups', () => {
           onLoad()
           current.reply(req, {})
         })
+        current.on('session/prompt', (req) => onPrompt?.(current, req))
         return new FakeAcpChild(input, options, current)
       },
       onDispatchSettledLate: (settlement) => host?.settleLateDispatch(settlement),
@@ -136,12 +142,21 @@ describe('OpenCode reactive wakeups', () => {
         vi.useRealTimers()
       }
     }
-    const sendPrompt = async (text: string, agentIndex = agents.length - 1) => {
-      expect(await rig.send(text).result).toMatchObject({ ok: true })
+    const sendPrompt = async (text: string, agentIndex: number) => {
       const frames = () =>
         (agents[agentIndex]?.frames ?? []).filter((f) => f.method === 'session/prompt')
-      await vi.waitFor(() => expect(frames()).toHaveLength(1))
-      return frames()[0]!
+      const priorCount = frames().length
+      const received = deferred<{ agent: AcpScriptedAgent; frame: FakeFrame }>()
+      onPrompt = (agent, frame) => received.resolve({ agent, frame })
+      try {
+        expect(await rig.send(text).result).toMatchObject({ ok: true })
+        const prompt = await received.promise
+        expect(prompt.agent).toBe(agents[agentIndex])
+        expect(frames()).toHaveLength(priorCount + 1)
+        return prompt.frame
+      } finally {
+        onPrompt = undefined
+      }
     }
     const items = async () => {
       const res = await host!.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })
@@ -313,6 +328,7 @@ describe('OpenCode reactive wakeups', () => {
 
     // Spontaneous process exit settles any in-flight background shell durably in the journal.
     const prompt4 = await sendPrompt('Start another background watch.', 2)
+    expect(prompt4.id).not.toBe(prompt3.id)
     send({
       sessionUpdate: 'tool_call',
       toolCallId: 'call_bg_exit',
