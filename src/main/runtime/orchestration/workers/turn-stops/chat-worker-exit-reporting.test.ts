@@ -283,6 +283,10 @@ async function startWorker({
     })
     expect(await followUp.result).toMatchObject({ ok: true })
     await eventually(() => expect(sessions.get(SESSION)?.child?.phase).toBe('ready'))
+    // A ready provider has not yet been handed the follow-up; a Stop before that leaves it queued to start the agent again.
+    await eventually(async () =>
+      expect((await current.submission(followUp.id))?.handedOverAt).toBeDefined()
+    )
     const resumed = sessions.get(SESSION)?.child
     if (!resumed?.generation) {
       throw new Error('expected the resumed provider')

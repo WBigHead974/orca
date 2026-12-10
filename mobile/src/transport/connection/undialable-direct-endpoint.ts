@@ -7,11 +7,13 @@ import type { ConnectionState } from './connection-state'
 
 // Relay offers can use loopback as a placeholder or carry an unusable address from an idle adapter.
 export function skipsDirectEndpoint(host: Pick<HostProfile, 'endpoint' | 'relay'>): boolean {
-  if (!host.relay) {
-    return false
-  }
+  return host.relay !== undefined && isUnreachableFromPhone(host.endpoint)
+}
+
+// Pairing applies the same rule to a Relay offer's direct candidate.
+export function isUnreachableFromPhone(endpoint: string): boolean {
   try {
-    return isLoopbackAddress(new URL(host.endpoint).hostname) || isLinkLocalEndpoint(host.endpoint)
+    return isLoopbackAddress(new URL(endpoint).hostname) || isLinkLocalEndpoint(endpoint)
   } catch {
     return true
   }

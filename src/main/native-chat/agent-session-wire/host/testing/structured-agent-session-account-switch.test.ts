@@ -65,12 +65,12 @@ async function idleClaudeChat(autoContinueClock?: () => number, hasOpenDispatch?
     return captured
   }
   await current.settleAccepted(await current.workingSend(), 'one')
-  // Idle: the first send's delivery has finished, so a switch does not leave the agent to it.
-  await eventually(() =>
-    expect(current.host.collaboratorsForTests().conversationDelivery.loop.isRunning(SESSION)).toBe(
-      false
-    )
-  )
+  // Idle: delivery and its trailing activity read have finished, so a switch starts from quiet state.
+  await eventually(() => {
+    const { conversationDelivery, sessions } = current.host.collaboratorsForTests()
+    expect(conversationDelivery.loop.isRunning(SESSION)).toBe(false)
+    expect(sessions.get(SESSION)?.activityRead).toBeUndefined()
+  })
   const journal = () => current.host.collaboratorsForTests().sessions.get(SESSION)!.journal
   return {
     rig: current,
@@ -360,7 +360,7 @@ it('keeps the agent when the journal moves under its work read, without holding 
   const journal = chat.journal()
   // Background status reads share the journal but must not consume the switch's injected writes.
   const switching = new AsyncLocalStorage<boolean>()
-  let moving = 20
+  let moving = 0
   const work = journal.reads.work
   journal.reads.work = async (request) => {
     const answer = await work(request)
@@ -380,7 +380,14 @@ it('keeps the agent when the journal moves under its work read, without holding 
     return answer
   }
   chat.select('/homes/b')
-  await switching.run(true, () => chat.moveChats())
+  const lookup = chat.holdLookup()
+  const moved = switching.run(true, () => chat.moveChats())
+  await lookup.parked
+  // The host's own activity reads retry on each move: let them finish so the moves reach the check.
+  await chat.rig.host.collaboratorsForTests().sessions.get(SESSION)?.activityRead
+  moving = 20
+  lookup.release()
+  await moved
   expect(moving).toBeLessThan(20)
   // Uncertain evidence keeps the agent; the check does not wait for the journal to settle.
   expect(chat.child()).toBe(idle)
@@ -432,11 +439,11 @@ async function idleChatOnSavedAccount(options?: { hasOpenDispatch?: () => boolea
   })
   rig = current
   await current.settleAccepted(await current.workingSend(), 'one')
-  await eventually(() =>
-    expect(current.host.collaboratorsForTests().conversationDelivery.loop.isRunning(SESSION)).toBe(
-      false
-    )
-  )
+  await eventually(() => {
+    const { conversationDelivery, sessions } = current.host.collaboratorsForTests()
+    expect(conversationDelivery.loop.isRunning(SESSION)).toBe(false)
+    expect(sessions.get(SESSION)?.activityRead).toBeUndefined()
+  })
   return {
     rig: current,
     child: () => current.host.collaboratorsForTests().sessions.get(SESSION)?.child,
