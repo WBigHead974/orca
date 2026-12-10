@@ -252,7 +252,7 @@ it.skipIf(process.platform === 'win32')(
     const relays = await fresh([daemon('daemon-start-b', () => [])])
     const ownership = await import('../../../../provider-relay/provider-relay-ownership')
     const stopTracking = ownership.trackManagedProviderRelayOwnership()
-    const { pid: liveDaemonPid, agent: liveDaemon } = liveAgent()
+    const { pid: liveDaemonPid, stop: stopLiveDaemon } = await liveAgent()
     try {
       const startedAtMs = await readProcessStartTimeMs(liveDaemonPid)
       expect(startedAtMs).not.toBeNull()
@@ -355,7 +355,7 @@ it.skipIf(process.platform === 'win32')(
       )
     } finally {
       stopTracking()
-      liveDaemon.kill('SIGKILL')
+      await stopLiveDaemon()
     }
   }
 )
@@ -379,8 +379,8 @@ it.skipIf(process.platform === 'win32')(
       await import('../../termination/structured-agent-session-child-close')
 
     const relays = await fresh([daemon('daemon-start-b', () => [])])
-    const { pid: liveDaemonPid, agent: liveDaemon } = liveAgent()
-    const { pid: stillRunningPid, agent: stillRunning } = liveAgent()
+    const { pid: liveDaemonPid, stop: stopLiveDaemon } = await liveAgent()
+    const { pid: stillRunningPid, stop: stopStillRunning } = await liveAgent()
     try {
       const startedAtMs = await readProcessStartTimeMs(liveDaemonPid)
       expect(startedAtMs).not.toBeNull()
@@ -503,8 +503,8 @@ it.skipIf(process.platform === 'win32')(
       expect(storedRecord.lastRunPlacement).not.toMatchObject({ rootExited: true })
       expect(await relays.providerRelayRunLiveness(storedRecord, { fresh: true })).toBe('unknown')
     } finally {
-      stillRunning.kill('SIGKILL')
-      liveDaemon.kill('SIGKILL')
+      await stopStillRunning()
+      await stopLiveDaemon()
     }
   }
 )

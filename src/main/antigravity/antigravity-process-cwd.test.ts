@@ -491,7 +491,7 @@ describe('Antigravity Windows WSL UNC process cwd', () => {
           providerHandle: null
         },
         providerSessionId: 'sess-orig',
-        accountHome: { variable: 'GEMINI_HOME', path: 'C:\\Users\\tester\\.gemini' }
+        accountHome: { variable: 'GEMINI_HOME', path: join(dataDirectory, '.gemini') }
       },
       { track: () => {} }
     )
