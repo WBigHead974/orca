@@ -12,6 +12,16 @@ const HALF_CLOSE_GRACE_MS = 30_000
 const LINUX_MACHINE_ID_PATH = '/etc/machine-id'
 const LINUX_BOOT_ID_PATH = '/proc/sys/kernel/random/boot_id'
 
+type Owner = { name: string; path: string }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isOwner(value: unknown): value is Owner {
+  return isRecord(value) && typeof value.name === 'string' && typeof value.path === 'string'
+}
+
 /** Mirrors `orcadStdioBridge(port, 'raw')` for AOT `orcad` binaries without `BUN_BE_BUN=1`. */
 export function runOrcadInternalStdioBridge(portArg: string | undefined): void {
   const port = Number(portArg)
@@ -55,16 +65,15 @@ export function runOrcadInternalReadReadinessPid(readinessPath: string | undefin
     process.exit(1)
   }
   try {
-    const parsed = JSON.parse(readFileSync(readinessPath, 'utf8')) as {
-      type?: unknown
-      health?: { pid?: unknown; stopRequests?: unknown }
+    const parsed: unknown = JSON.parse(readFileSync(readinessPath, 'utf8'))
+    if (!isRecord(parsed) || parsed.type !== 'orca_server_ready' || !isRecord(parsed.health)) {
+      process.exit(1)
     }
-    const pid = parsed?.type === 'orca_server_ready' ? parsed.health?.pid : null
+    const { pid, stopRequests } = parsed.health
     if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 1) {
       process.exit(1)
     }
-    const mode =
-      parsed.health?.stopRequests === ORCAD_STOP_REQUESTS_CAPABILITY ? 'request' : 'signal'
+    const mode = stopRequests === ORCAD_STOP_REQUESTS_CAPABILITY ? 'request' : 'signal'
     process.stdout.write(`${String(pid)}:${mode}`)
   } catch {
     process.exit(1)
@@ -73,9 +82,13 @@ export function runOrcadInternalReadReadinessPid(readinessPath: string | undefin
 
 /** Mirrors `buildPosixOwnerAdmissionProbeScript` without `BUN_BE_BUN=1`. */
 export function runOrcadInternalOwnerAdmission(ownersJson: string | undefined): void {
-  let owners: { name: string; path: string }[]
+  let owners: Owner[]
   try {
-    owners = JSON.parse(ownersJson ?? '[]') as { name: string; path: string }[]
+    const parsed: unknown = JSON.parse(ownersJson ?? '[]')
+    if (!Array.isArray(parsed) || !parsed.every(isOwner)) {
+      throw new Error('Invalid owner list')
+    }
+    owners = parsed
   } catch {
     process.stdout.write('UNVERIFIABLE owner-list\n', () => process.exit(0))
     return
@@ -99,7 +112,7 @@ export function runOrcadInternalOwnerAdmission(ownersJson: string | undefined): 
   const hostMachineId = readHostMachineId()
   const hostBootId = readHostBootId()
 
-  const probe = (owner: { name: string; path: string }): string | null => {
+  const probe = (owner: Owner): string | null => {
     let fd: number | undefined
     try {
       const noFollow = constants.O_NOFOLLOW
@@ -129,46 +142,35 @@ export function runOrcadInternalOwnerAdmission(ownersJson: string | undefined): 
       ) {
         return invalid(owner)
       }
-      const record = JSON.parse(buffer.subarray(0, bytes).toString('utf8')) as {
-        pid?: unknown
-        machineIdentity?: unknown
-        bootId?: unknown
-        acquiredAt?: unknown
-        startedAt?: unknown
+      const record: unknown = JSON.parse(buffer.subarray(0, bytes).toString('utf8'))
+      if (!isRecord(record)) {
+        return invalid(owner)
       }
-      const pid = record?.pid
+      const { pid, machineIdentity, bootId, acquiredAt, startedAt } = record
       if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) {
         return invalid(owner)
       }
-      const recMachine =
-        typeof record?.machineIdentity === 'string' && record.machineIdentity
-          ? record.machineIdentity
-          : null
+      const recMachine = typeof machineIdentity === 'string' ? machineIdentity : null
       if (recMachine && hostMachineId) {
         if (recMachine !== hostMachineId) {
           return invalid(owner)
         }
-        if (
-          typeof record?.bootId === 'string' &&
-          record.bootId &&
-          hostBootId &&
-          hostBootId !== record.bootId
-        ) {
+        if (typeof bootId === 'string' && bootId && hostBootId && hostBootId !== bootId) {
           return null
         }
       }
       const rawStart =
-        typeof record?.acquiredAt === 'string' && record.acquiredAt
-          ? record.acquiredAt
-          : typeof record?.startedAt === 'string'
-            ? record.startedAt
+        typeof acquiredAt === 'string' && acquiredAt
+          ? acquiredAt
+          : typeof startedAt === 'string'
+            ? startedAt
             : ''
       const startToken = rawStart && !/\s/.test(rawStart) ? ` ${rawStart}` : ''
       try {
         process.kill(pid, 0)
         return `LIVE ${owner.name} ${String(pid)}${startToken}`
       } catch (error: unknown) {
-        const code = (error as NodeJS.ErrnoException | null)?.code
+        const code = error instanceof Error && 'code' in error ? error.code : undefined
         if (code === 'ESRCH') {
           return null
         }
@@ -178,7 +180,9 @@ export function runOrcadInternalOwnerAdmission(ownersJson: string | undefined): 
         return invalid(owner)
       }
     } catch (error: unknown) {
-      return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? null : invalid(owner)
+      return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+        ? null
+        : invalid(owner)
     } finally {
       if (fd !== undefined) {
         try {

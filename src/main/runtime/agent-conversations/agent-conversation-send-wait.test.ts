@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
+import { CHAT, liveTurn, writeTurn } from './agent-conversation-send-wait.test-fixture'
 import { ORCHESTRATION_REPLAY_ONLY_CONTRACT_VERSION } from '../../../shared/orchestration/orchestration-runtime-capabilities'
-import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalTurnLifecycleState } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalTurnOutcome } from '../../../shared/agent-status/lifecycle/agent-turn-outcome'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
@@ -22,7 +22,6 @@ import {
 } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import { eventually } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import {
-  HOST_TEST_NOW,
   HOST_TEST_THREAD,
   hostTestOperationId
 } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
@@ -42,7 +41,6 @@ import {
 import { MAX_RUNTIME_RPC_CONNECTIONS } from '../rpc/transports/unix-socket-transport'
 import { MUTATION_RECEIPT_MAX_ROWS } from '../orchestration/db/mutation-receipts/mutation-receipt-capacity'
 
-const CHAT = testOrcaSessionId('6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f')
 const ADDRESS = `orca_session_id:${CHAT}`
 const h = createOrchestrationRpcHarness()
 let rig: QueuedMessageTestRig | undefined
@@ -121,45 +119,6 @@ function receiptOf(response: RpcResponse): AgentSendReceipt {
     throw new Error(`send refused: ${result.message}`)
   }
   return result.receipt
-}
-
-/** Writes the provider's record of one turn, as its lifecycle stream does. */
-async function writeTurn(
-  current: QueuedMessageTestRig,
-  clientMessageId: string,
-  turnId: string,
-  state: AgentJournalTurnLifecycleState,
-  outcome?: AgentJournalTurnOutcome
-): Promise<void> {
-  current.providerEvents().appendLifecycleBatch!(
-    `${turnId}:${state}:${outcome ?? 'none'}`,
-    [
-      {
-        kind: 'item',
-        identity: { provider: 'codex', threadId: HOST_TEST_THREAD, turnId, ordinal: 0 },
-        body: {
-          kind: 'turn',
-          turnId,
-          userItemId: agentJournalSubmissionKey(clientMessageId),
-          state,
-          startedAt: HOST_TEST_NOW,
-          ...(state === 'running' ? {} : { completedAt: HOST_TEST_NOW + 1 }),
-          ...(outcome ? { outcome } : {})
-        },
-        turnScope: AGENT_JOURNAL_THREAD_SCOPE
-      }
-    ],
-    { lifecycle: true }
-  )
-  await current.host.flushStreamedEvents(CHAT)
-}
-
-/** A person's turn the chat is running, so the next sends queue behind it. */
-async function liveTurn(current: QueuedMessageTestRig, turnId: string): Promise<string> {
-  const id = await current.workingSend()
-  await current.settleAccepted(id, turnId)
-  await writeTurn(current, id, turnId, 'running')
-  return id
 }
 
 /** The submission the chat handed the card over as, once it has. */
@@ -359,8 +318,14 @@ it('each kind of end gives its own verdict', async () => {
     await current.settleAccepted(sent.chat.operationId, `turn-${requestId}`)
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, 'running')
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, state, outcome)
-    const result = await agentWait(requestId, 5_000)
-    expect(result, JSON.stringify(result)).toMatchObject(verdict)
+    // The verdict is already persisted. Let the real reader finish with the RPC clock held still.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    try {
+      const result = await agentWait(requestId)
+      expect(result, JSON.stringify(result)).toMatchObject(verdict)
+    } finally {
+      vi.useRealTimers()
+    }
   }
 })
 
