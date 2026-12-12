@@ -65,10 +65,11 @@ function mapImageMediaVerbError(error: unknown): unknown {
 async function pickImageItems(
   verbs: NativeVerbs,
   source: MobileImageSource,
-  multiple: boolean
+  multiple: boolean,
+  limit?: number
 ): Promise<readonly BridgeMediaItem[]> {
   try {
-    return await verbs.pickMedia(source, multiple)
+    return await verbs.pickMedia(source, multiple, limit)
   } catch (error) {
     throw mapImageMediaVerbError(error)
   }
@@ -228,9 +229,9 @@ export function useMediaPicker(): MediaPicker {
         }
         return null
       },
-      pickImages: (source) => ({
+      pickImages: (source, limit) => ({
         [Symbol.asyncIterator]: async function* () {
-          const items = await pickImageItems(verbs, source, true)
+          const items = await pickImageItems(verbs, source, true, limit)
           const skipped = await captureLastPickSkipped(verbs)
           yield* readPicked(verbs, items, source)
           throwSkippedImageError(skipped)

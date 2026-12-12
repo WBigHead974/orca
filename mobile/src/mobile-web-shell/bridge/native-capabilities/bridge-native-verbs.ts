@@ -8,18 +8,7 @@ import {
   audioStopParamsSchema,
   audioStopResultSchema
 } from './bridge-audio-verbs'
-import {
-  mediaPickParamsSchema,
-  mediaPickResultSchema,
-  mediaReadParamsSchema,
-  mediaReadResultSchema,
-  mediaReleaseParamsSchema,
-  mediaReleaseResultSchema,
-  mediaNameParamsSchema,
-  mediaNameResultSchema,
-  mediaSkippedParamsSchema,
-  mediaSkippedResultSchema
-} from './bridge-media-verbs'
+import { BRIDGE_MEDIA_VERB_SPECS, BRIDGE_PHOTO_LIBRARY_VERB } from './bridge-media-verbs'
 import { imageParamsSchema, imageResultSchema } from './bridge-image-verbs'
 import { BRIDGE_SPEECH_VERB, speechParamsSchema, speechResultSchema } from './bridge-speech-verbs'
 import { BRIDGE_STORE_VERB, storeParamsSchema, storeResultSchema } from './bridge-store-verb'
@@ -49,6 +38,7 @@ export const BRIDGE_NATIVE_VERB_NAMES = [
   'native.clipboard.write',
   'native.clipboard.read',
   'native.media.pick',
+  BRIDGE_PHOTO_LIBRARY_VERB,
   'native.media.read',
   'native.media.release',
   'native.media.name',
@@ -212,26 +202,7 @@ export const BRIDGE_NATIVE_VERBS: Readonly<Record<BridgeNativeVerb, BridgeNative
     params: clipboardReadParamsSchema,
     result: clipboardReadResultSchema
   },
-  'native.media.pick': {
-    params: mediaPickParamsSchema,
-    result: mediaPickResultSchema
-  },
-  'native.media.read': {
-    params: mediaReadParamsSchema,
-    result: mediaReadResultSchema
-  },
-  'native.media.release': {
-    params: mediaReleaseParamsSchema,
-    result: mediaReleaseResultSchema
-  },
-  'native.media.name': {
-    params: mediaNameParamsSchema,
-    result: mediaNameResultSchema
-  },
-  'native.media.skipped': {
-    params: mediaSkippedParamsSchema,
-    result: mediaSkippedResultSchema
-  },
+  ...BRIDGE_MEDIA_VERB_SPECS,
   'native.audio.start': {
     params: audioStartParamsSchema,
     result: audioStartResultSchema

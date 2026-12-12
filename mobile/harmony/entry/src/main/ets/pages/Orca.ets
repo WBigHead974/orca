@@ -71,7 +71,8 @@ struct Orca {
             'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic',
             'loadDeviceStoreKey', 'saveDeviceStoreKey',
             'loadRelaySecret', 'saveRelaySecret', 'deleteRelaySecret', 'resolveRelayDirector',
-            'hasAttentionWidgets', 'syncAttentionWidget', 'takeAttentionLaunch'],
+            'hasAttentionWidgets', 'syncAttentionWidget', 'takeAttentionLaunch',
+            'pickPhotos', 'openPhoto', 'readPhoto', 'releasePhoto', 'dictationAudio', 'dictationSpeech'],
           controller: this.controller,
           permission: PROXY_PERMISSION
         })

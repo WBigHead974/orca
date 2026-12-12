@@ -25,7 +25,11 @@ Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the 
 3. Choose **Pair a computer** on Home to add another host. Pairing the same host again updates its existing entry.
 4. Select a computer and open a workspace to view its agent chats or terminal. Use the system Back gesture to return to the workspace list or Home.
 
-HarmonyOS supports multiple hosts over LAN, Tailscale, or Orca Relay. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu. Push notifications, voice dictation, and native attachment picking are outside the initial scope.
+HarmonyOS supports multiple hosts over LAN, Tailscale, or Orca Relay. Shared mobile screens can copy text to the system clipboard and open web links on the phone. Paste through the keyboard or the system edit menu.
+
+In a workspace chat, **Photos** opens the system library for up to eight images at a time, within the remaining limit of 20 attachments. Orca can read JPEG, PNG, WebP, and GIF selections of up to 18 MiB each. The picker grants access to the selected photos.
+
+The chat microphone uses the existing dictation controls and asks for microphone access on first use. Orca can use the phone's offline Core Speech Kit recognizer for Simplified Chinese. Automatic dictation can use the paired computer's speech model when phone recognition is unavailable. Push notifications require a HarmonyOS provider in the Orca push gateway.
 
 ## Needs You widget
 
@@ -54,7 +58,7 @@ The original widget build at `c1761771b5` passed device checks on a BRA-AL00 run
 | 0.0.73 (2)           | [46648846260](https://github.com/stablyai/orca/actions/runs/46648846260) | [`3e030a6995`](https://github.com/stablyai/orca/commit/3e030a6995190d6cd5ac5dd28f9485a5dd0739a7) |
 | 0.0.73 (1)           | [46615567007](https://github.com/stablyai/orca/actions/runs/46615567007) | [`cb4c07a715`](https://github.com/stablyai/orca/commit/cb4c07a7158f0c3e7173543d846de6596ec72a73) |
 
-The table records source integrations. The HarmonyOS package has its own version and build number. Native multi-photo terminal attachments from build 2 still need a HarmonyOS picker.
+The table records source integrations. The HarmonyOS package has its own version and build number.
 
 ## Verify on a device
 

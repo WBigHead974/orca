@@ -52,6 +52,7 @@ import {
 } from './client-state/bridge-client-rpc-envelope'
 import { BridgeClientSubscriptions } from './client-state/bridge-client-subscriptions'
 import { isBridgeNativeMethod } from './native-capabilities/bridge-native-verbs'
+import { BRIDGE_PHOTO_LIBRARY_VERB } from './native-capabilities/bridge-media-verbs'
 import { routeParamClearFrame } from './page-lifecycle/bridge-route-update'
 import { BRIDGE_PROTOCOL_VERSION, BRIDGE_RPC_ENVELOPE_GRANT } from './protocol/bridge-frame-fields'
 import type { BridgeClientMessage } from './protocol/bridge-envelope'
@@ -309,7 +310,8 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
       if (!isBridgeNativeMethod(verb)) {
         return Promise.reject(new BridgeClientNotNativeVerbError(verb))
       }
-      return sendRequest(verb, params).then((reply) => {
+      const options = verb === BRIDGE_PHOTO_LIBRARY_VERB ? { timeoutMs: 310_000 } : undefined
+      return sendRequest(verb, params, options).then((reply) => {
         // Native refusals reject as error frames and never forward to desktop, so the return has no RpcFailure arm.
         if (!reply.ok) {
           throw new Error(reply.error.message)
