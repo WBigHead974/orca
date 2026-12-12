@@ -41,6 +41,15 @@ type RequestArgs =
     ]
   | [operation: 'saveHostToken' | 'saveRelaySecret', key: string, secret: string]
   | [operation: 'resolveRelayDirector', endpoint: string, body: string, timeoutMs: number]
+  | [operation: 'pickPhotos', limit: number]
+  | [operation: 'readPhoto', handle: string, offset: number, length: number]
+  | [operation: 'releasePhoto', handle: string]
+  | [operation: 'dictationAudio', action: 'start' | 'read' | 'stop', value: number]
+  | [
+      operation: 'dictationSpeech',
+      action: 'status' | 'start' | 'read' | 'finish' | 'cancel',
+      locale: string
+    ]
 
 export function requestHarmonyNative(...args: RequestArgs): Promise<string | null> {
   const [operation, value, payload, timeoutMs] = args
@@ -57,11 +66,13 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
     }
     const timer = setTimeout(
       () => complete(false),
-      operation === 'scanPairing'
+      operation === 'scanPairing' || operation === 'pickPhotos'
         ? 300_000
         : operation === 'resolveRelayDirector'
           ? timeoutMs + 1_000
-          : 10_000
+          : operation === 'dictationAudio' && value === 'start'
+            ? 29_000
+            : 10_000
     )
     pending.set(id, { operation, complete })
     try {
@@ -120,6 +131,21 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
           break
         case 'resolveRelayDirector':
           native.resolveRelayDirector(id, value, payload, timeoutMs)
+          break
+        case 'pickPhotos':
+          native.pickPhotos(id, value)
+          break
+        case 'readPhoto':
+          native.readPhoto(id, value, payload, timeoutMs)
+          break
+        case 'releasePhoto':
+          native.releasePhoto(id, value)
+          break
+        case 'dictationAudio':
+          native.dictationAudio(id, value, payload)
+          break
+        case 'dictationSpeech':
+          native.dictationSpeech(id, value, payload)
           break
       }
     } catch {

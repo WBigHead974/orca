@@ -2,6 +2,7 @@ import { UIAbility, Want } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { receiveAttentionWant } from '../attention/AttentionLaunch'
+import { interruptBackgroundDictation } from '../web/DictationForeground'
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want): void {
@@ -10,6 +11,10 @@ export default class EntryAbility extends UIAbility {
 
   onNewWant(want: Want): void {
     receiveAttentionWant(want)
+  }
+
+  onBackground(): void {
+    interruptBackgroundDictation()
   }
 
   onWindowStageCreate(stage: window.WindowStage): void {

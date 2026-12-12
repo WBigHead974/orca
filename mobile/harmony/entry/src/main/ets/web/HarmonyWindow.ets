@@ -81,6 +81,10 @@ export class HarmonyWindow {
     } catch {}
   }
 
+  async keepScreenAwake(active: boolean): Promise<void> {
+    await this.mainWindow?.setWindowKeepScreenOn(active)
+  }
+
   private readonly onAvoidAreaChange = (event: window.AvoidAreaOptions): void => {
     if (event.type === window.AvoidAreaType.TYPE_SYSTEM ||
       event.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR ||

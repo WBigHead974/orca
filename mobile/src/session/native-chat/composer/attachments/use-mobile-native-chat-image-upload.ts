@@ -120,7 +120,7 @@ export function useMobileNativeChatImageUpload(args: {
           getConnectionId: getActiveWorktreeConnectionId,
           pickImages: (from) =>
             typeof from === 'string'
-              ? picker.pickImages(from)
+              ? picker.pickImages(from, availableSlots())
               : readMobilePastedImages(from, clipboard),
           // Reservations include this pick's own buffered and in-flight tiles as well as overlapping picks.
           remainingImageSlots: availableSlots,

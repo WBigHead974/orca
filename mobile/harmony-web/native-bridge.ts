@@ -17,6 +17,11 @@ export type HarmonyNativeOperation =
   | 'hasAttentionWidgets'
   | 'syncAttentionWidget'
   | 'takeAttentionLaunch'
+  | 'pickPhotos'
+  | 'readPhoto'
+  | 'releasePhoto'
+  | 'dictationAudio'
+  | 'dictationSpeech'
 
 export type HarmonyNativeResult = {
   id: number
@@ -69,6 +74,11 @@ export type HarmonyNative = {
   hasAttentionWidgets(id: number): void
   syncAttentionWidget(id: number, payload: string): void
   takeAttentionLaunch(id: number): void
+  pickPhotos(id: number, limit: number): void
+  readPhoto(id: number, handle: string, offset: number, length: number): void
+  releasePhoto(id: number, handle: string): void
+  dictationAudio(id: number, action: string, value: number): void
+  dictationSpeech(id: number, action: string, locale: string): void
   triggerHaptic(kind: HarmonyHapticKind): void
   getWindowInsets(): string
   setSystemBarStyle(scheme: 'light' | 'dark'): void
