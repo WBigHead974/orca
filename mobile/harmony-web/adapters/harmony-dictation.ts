@@ -25,6 +25,10 @@ export function isHarmonyAudioVerb(verb: BridgeNativeVerb): verb is (typeof audi
 let microphoneOwner: symbol | undefined
 let speechOwner: symbol | undefined
 
+function offlineSpeechLocale(locale: string): string | null {
+  return /^zh(?:-hans)?(?:-cn)?$/i.test(locale) ? 'zh-CN' : null
+}
+
 export function createHarmonyDictation() {
   const owner = Symbol()
   let disposed = false
@@ -97,26 +101,29 @@ export function createHarmonyDictation() {
       switch (call.action) {
         case 'status': {
           const preference = await loadDictationEnginePreference()
+          const locale = offlineSpeechLocale(call.locale)
           const nativeStatus =
-            preference === 'computer' || disposed || document.hidden
+            preference === 'computer' || disposed || document.hidden || locale === null
               ? null
-              : await requestHarmonyNative('dictationSpeech', 'status', call.locale).catch(
-                  () => null
-                )
+              : await requestHarmonyNative('dictationSpeech', 'status', locale).catch(() => null)
           const status =
             BRIDGE_SPEECH_STATUSES.find((value) => value === nativeStatus) ?? 'unsupported'
-          return { status, locale: status === 'ready' ? call.locale : null, preference }
+          return { status, locale: status === 'ready' ? locale : null, preference }
         }
         case 'start': {
+          const locale = offlineSpeechLocale(call.locale)
+          if (locale === null) {
+            return { started: false, locale: null, reason: 'unsupported' }
+          }
           if (disposed || document.hidden || speechOwner !== undefined) {
             return { started: false, locale: null, reason: 'busy' }
           }
           speechOwner = owner
-          const status = await requestHarmonyNative('dictationSpeech', 'start', call.locale).catch(
+          const status = await requestHarmonyNative('dictationSpeech', 'start', locale).catch(
             () => null
           )
           if (status === 'started' && speechOwner === owner) {
-            return { started: true, locale: call.locale, reason: null }
+            return { started: true, locale, reason: null }
           }
           await cancelSpeech().catch(() => {})
           const reason = BRIDGE_SPEECH_FAILURES.find((value) => value === status) ?? 'failed'

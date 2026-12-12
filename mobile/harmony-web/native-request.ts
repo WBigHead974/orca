@@ -43,7 +43,7 @@ type RequestArgs =
   | [operation: 'resolveRelayDirector', endpoint: string, body: string, timeoutMs: number]
   | [operation: 'pickPhotos', limit: number]
   | [operation: 'readPhoto', handle: string, offset: number, length: number]
-  | [operation: 'releasePhoto', handle: string]
+  | [operation: 'openPhoto' | 'releasePhoto', handle: string]
   | [operation: 'dictationAudio', action: 'start' | 'read' | 'stop', value: number]
   | [
       operation: 'dictationSpeech',
@@ -134,6 +134,9 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
           break
         case 'pickPhotos':
           native.pickPhotos(id, value)
+          break
+        case 'openPhoto':
+          native.openPhoto(id, value)
           break
         case 'readPhoto':
           native.readPhoto(id, value, payload, timeoutMs)

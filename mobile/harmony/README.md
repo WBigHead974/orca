@@ -29,7 +29,7 @@ HarmonyOS supports multiple hosts over LAN, Tailscale, or Orca Relay. Shared mob
 
 In a workspace chat, **Photos** opens the system library for up to eight images at a time, within the remaining limit of 20 attachments. Orca can read JPEG, PNG, WebP, and GIF selections of up to 18 MiB each. The picker grants access to the selected photos.
 
-The chat microphone uses the existing dictation controls and asks for microphone access on first use. Orca tries the phone's offline Core Speech Kit recognizer for the device language. Automatic dictation can use the paired computer's speech model when phone recognition is unavailable. Push notifications require a HarmonyOS provider in the Orca push gateway.
+The chat microphone uses the existing dictation controls and asks for microphone access on first use. Orca can use the phone's offline Core Speech Kit recognizer for Simplified Chinese. Automatic dictation can use the paired computer's speech model when phone recognition is unavailable. Push notifications require a HarmonyOS provider in the Orca push gateway.
 
 ## Needs You widget
 
