@@ -114,8 +114,15 @@ export class PushGatewayClient {
 
   async supportsHarmonyPush(): Promise<boolean> {
     const response = await this.authorized('/v1/devices/capabilities', { method: 'GET' })
+    if (response.ok && response.response.status === 404) {
+      await cancelUnreadResponseBody(response.response)
+      return false
+    }
     const parsed = await readPushGatewayJson(response, PushCapabilitiesResponseSchema)
-    return parsed.ok && parsed.value.harmonyos
+    if (!parsed.ok) {
+      throw new Error('Push gateway capability is unavailable')
+    }
+    return parsed.value.harmonyos
   }
 
   async deleteDevice(registrationId: string): Promise<boolean> {

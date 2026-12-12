@@ -2,6 +2,7 @@ import { constants, generateKeyPairSync, verify } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
+import { loadPushConfig } from '../config.js'
 import { createPushHostKeypair } from '../host-auth/host-challenge-answering.test-fixture.js'
 import { createPushServerHarness, notification } from './push-server-harness.test-fixture.js'
 
@@ -11,6 +12,52 @@ const RequestBody = z.object({
   target: z.object({ token: z.array(z.string()) }),
   pushOptions: z.object({ testMessage: z.boolean() }),
   payload: z.object({ notification: z.object({ clickAction: z.object({ actionType: z.number(), data: z.object({ orcaPush: z.string() }) }) }) })
+})
+
+it.each([
+  { testMessage: undefined, sound: false, flags: { isSoundEnabled: false }, test: undefined },
+  { testMessage: 'true', sound: true, flags: undefined, test: true },
+  { testMessage: undefined, sound: undefined, flags: undefined, test: undefined }
+])('preserves HMS test and sound options for %o', async ({ testMessage, sound, flags, test }) => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const config = loadPushConfig({
+    ORCA_PUSH_PUBLIC_URL: 'https://push.onorca.dev',
+    ORCA_PUSH_FCM_PROJECT_ID: 'fixture-project',
+    ORCA_PUSH_HMS_PROJECT_ID: '123',
+    ORCA_PUSH_HMS_SERVICE_ACCOUNT: JSON.stringify({
+      key_id: 'fixture-key',
+      sub_account: 'fixture-account',
+      private_key: privateKey.export({ format: 'pem', type: 'pkcs8' })
+    }),
+    ORCA_PUSH_HMS_TEST_MESSAGE: testMessage
+  })
+  const requests: Request[] = []
+  const harness = await createPushServerHarness({ hms: config.hms }, {
+    hmsFetch: async (url, init) => {
+      requests.push(new Request(url, init))
+      return Response.json({ code: '80000000' })
+    }
+  })
+  try {
+    const host = await harness.signIn(createPushHostKeypair(23))
+    const registered = await harness.post('/v1/devices', registration, host)
+    const { registrationId } = z.object({ registrationId: z.string() }).parse(await registered.json())
+    await harness.post('/v1/send', {
+      v: 1,
+      registrationIds: [registrationId],
+      notification: notification({ sound })
+    }, host)
+    await harness.flushDeliveries()
+    expect(requests).toHaveLength(1)
+    const body = z.object({
+      pushOptions: z.object({ testMessage: z.boolean().optional() }),
+      payload: z.object({ notification: z.object({ notificationFlags: z.unknown().optional() }) })
+    }).parse(await requests[0]?.json())
+    expect(body.pushOptions.testMessage).toBe(test)
+    expect(body.payload.notification.notificationFlags).toEqual(flags)
+  } finally {
+    await harness.close()
+  }
 })
 
 it('refuses HarmonyOS registrations without an HMS provider and retains the Android route', async () => {
