@@ -81,7 +81,8 @@ describe('createWorkspaceFromComposerSource work-item launch routing', () => {
     expect(result).toEqual({
       worktreeId: 'wt-pi',
       name: 'Open ChatUI for task workspaces',
-      structuredTabId: 'agent-session:sess-pi'
+      structuredTabId: 'agent-session:sess-pi',
+      draftTabId: 'agent-session:sess-pi'
     })
     expect(calls).toHaveLength(1)
     expect(calls[0]?.method).toBe('agent.launchReplay')
