@@ -42,6 +42,7 @@ export class HmsClient {
           category: this.options.category,
           title: delivery.title,
           body: delivery.body,
+          ...(delivery.sound === false ? { notificationFlags: { isSoundEnabled: false } } : {}),
           clickAction: { actionType: 0, data: { orcaPush: JSON.stringify(orcaDataStrings({ ...delivery.orca, kind: 'alert' })) } },
           foregroundShow: true,
           notifyId: Number.parseInt(delivery.collapseId.slice(0, 7), 16)

@@ -36,7 +36,7 @@ const EnvSchema = z.object({
   ORCA_PUSH_HMS_PROJECT_ID: z.string().regex(/^\d{1,32}$/).optional(),
   ORCA_PUSH_HMS_SERVICE_ACCOUNT: OptionalTextSchema,
   ORCA_PUSH_HMS_CATEGORY: z.string().regex(/^[A-Z][A-Z_]{0,31}$/).default('MARKETING'),
-  ORCA_PUSH_HMS_TEST_MESSAGE: z.enum(['true', 'false']).default('true'),
+  ORCA_PUSH_HMS_TEST_MESSAGE: z.enum(['true', 'false']).default('false'),
   // How many proxies append to x-forwarded-for after the client. 0 is Cloud Run
   // alone; raise it to 1 when a load balancer fronts the service.
   ORCA_PUSH_TRUSTED_PROXY_HOPS: z.coerce.number().int().nonnegative().max(8).default(0)
