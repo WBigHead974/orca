@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import * as z from 'zod'
 import { usePageBridgeClient } from '../../../transport/connection/client-context.web'
 import {
+  BRIDGE_MEDIA_MAX_LIVE_HANDLES,
+  BRIDGE_PHOTO_LIBRARY_VERB,
   mediaNameResultSchema,
   mediaPickResultSchema,
   mediaReadResultSchema,
@@ -57,7 +59,11 @@ export type NativeVerbs = {
   canReadMediaSkipped: boolean
   writeClipboardText: (value: string) => Promise<boolean>
   readClipboardText: () => Promise<string>
-  pickMedia: (source: BridgeMediaSource, multiple: boolean) => Promise<readonly BridgeMediaItem[]>
+  pickMedia: (
+    source: BridgeMediaSource,
+    multiple: boolean,
+    limit?: number
+  ) => Promise<readonly BridgeMediaItem[]>
   readMedia: (handle: string, offset: number, length: number) => Promise<BridgeMediaChunk>
   releaseMedia: (handle: string) => Promise<boolean>
   nameMedia: (handle: string) => Promise<string | null>
@@ -191,8 +197,17 @@ export function useNativeVerbs(): NativeVerbs {
         (await call('native.clipboard.write', { mime, value }, clipboardWriteResultSchema)).written,
       readClipboardText: async () =>
         (await call('native.clipboard.read', { mime }, clipboardReadResultSchema)).value,
-      pickMedia: async (source, multiple) =>
-        (await call('native.media.pick', { source, multiple }, mediaPickResultSchema)).items,
+      pickMedia: async (source, multiple, limit = BRIDGE_MEDIA_MAX_LIVE_HANDLES) => {
+        if (source === 'library' && has(BRIDGE_PHOTO_LIBRARY_VERB)) {
+          const result = await call(
+            BRIDGE_PHOTO_LIBRARY_VERB,
+            { limit: multiple ? Math.min(limit, BRIDGE_MEDIA_MAX_LIVE_HANDLES) : 1 },
+            mediaPickResultSchema
+          )
+          return result.items
+        }
+        return (await call('native.media.pick', { source, multiple }, mediaPickResultSchema)).items
+      },
       readMedia: (handle, offset, length) =>
         call('native.media.read', { handle, offset, length }, mediaReadResultSchema),
       releaseMedia: async (handle) =>

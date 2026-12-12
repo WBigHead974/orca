@@ -17,6 +17,7 @@ import {
   storageReadParamsSchema
 } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-native-verbs'
 import { BRIDGE_STORE_VERB } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-store-verb'
+import { BRIDGE_SPEECH_VERB } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-speech-verbs'
 import { BRIDGE_HAPTICS_GRANT } from '../src/mobile-web-shell/bridge/native-capabilities/bridge-haptics-notify'
 import { serveDeviceStoreVerb } from '../src/mobile-web-shell/native-capabilities/device-store-verb-server'
 import { BRIDGE_SCREENCAST_BINARY_GRANT } from '../src/mobile-web-shell/bridge/screencast/bridge-screencast-grant'
@@ -29,7 +30,17 @@ import { getMobileUiLocale, subscribeMobileUiLanguage } from '../src/i18n/mobile
 import { getMobileColorScheme, subscribeMobileColorScheme } from '../src/theme/mobile-theme'
 import type { HarmonyHost } from './runtime'
 import { readHarmonyClipboardText, writeHarmonyClipboardText } from './adapters/harmony-clipboard'
+import {
+  createHarmonyDictation,
+  HARMONY_DICTATION_GRANTS,
+  isHarmonyAudioVerb
+} from './adapters/harmony-dictation'
 import { serveHarmonyHaptic } from './adapters/harmony-haptics'
+import {
+  createHarmonyPhotoLibrary,
+  HARMONY_PHOTO_VERBS,
+  isHarmonyPhotoVerb
+} from './adapters/harmony-photo-library'
 import { processDeviceStore } from './adapters/harmony-device-store'
 import { openExternalLink } from './adapters/harmony-external-link'
 import {
@@ -57,15 +68,22 @@ const supported = new Set([
   BRIDGE_SCREENCAST_BINARY_GRANT,
   BRIDGE_STORE_VERB,
   BRIDGE_HAPTICS_GRANT,
+  ...HARMONY_DICTATION_GRANTS,
   'native.clipboard.read',
   'native.clipboard.write',
   'native.link.open'
 ])
-const pageRoutes = ORCA_HARMONY_PAGE_ROUTES.map((route) => ({
-  ...route,
-  grants: route.grants.filter((grant) => supported.has(grant)),
-  optionalGrants: (route.optionalGrants ?? []).filter((grant) => supported.has(grant))
-}))
+const pageRoutes = ORCA_HARMONY_PAGE_ROUTES.map((route) => {
+  const hasPhotoLibrary = route.grants.includes('native.media.pick')
+  return {
+    ...route,
+    grants: route.grants.filter((grant) => supported.has(grant)),
+    optionalGrants: [
+      ...(route.optionalGrants ?? []).filter((grant) => supported.has(grant)),
+      ...(hasPhotoLibrary ? HARMONY_PHOTO_VERBS : [])
+    ]
+  }
+})
 
 export function workspaceRoute(
   href: string,
@@ -112,6 +130,8 @@ export function mountWorkspacePage(args: {
   const { route, connection } = args
   const { host } = connection
   const view = routeViewOf(pageRoutes, route.pathname)
+  const photos = createHarmonyPhotoLibrary()
+  const dictation = createHarmonyDictation()
   let heldRoute = route
   const frame = document.createElement('iframe')
   frame.title = host.name
@@ -150,6 +170,15 @@ export function mountWorkspacePage(args: {
     readStorage: () => workspacePageStorage(host.id, heldRoute.pathname),
     onStorageWrite: (key, value) => writeWorkspacePagePreference(host.id, key, value),
     serveNativeVerb: async (verb, params) => {
+      if (isHarmonyPhotoVerb(verb)) {
+        return photos.serve(verb, params)
+      }
+      if (isHarmonyAudioVerb(verb)) {
+        return dictation.serveAudio(verb, params)
+      }
+      if (verb === BRIDGE_SPEECH_VERB) {
+        return dictation.serveSpeech(params)
+      }
       if (verb === BRIDGE_STORE_VERB) {
         return serveDeviceStoreVerb(processDeviceStore(), host.id, params)
       }
@@ -240,6 +269,8 @@ export function mountWorkspacePage(args: {
       window.removeEventListener('message', receive)
       document.removeEventListener('visibilitychange', sendVisibility)
       bridge.dispose()
+      photos.dispose()
+      dictation.dispose()
       frame.remove()
     }
   }

@@ -45,6 +45,12 @@ export const mediaPickParamsSchema = z.strictObject({
   multiple: z.boolean()
 })
 
+export const BRIDGE_PHOTO_LIBRARY_VERB = 'native.media.library'
+
+export const photoLibraryParamsSchema = z.strictObject({
+  limit: z.number().int().min(1).max(BRIDGE_MEDIA_MAX_LIVE_HANDLES)
+})
+
 export const mediaPickResultSchema = z.strictObject({
   items: z.array(mediaItemSchema).max(BRIDGE_MEDIA_MAX_LIVE_HANDLES)
 })
@@ -86,3 +92,30 @@ export const mediaSkippedResultSchema = z.strictObject({
 })
 
 export type BridgeMediaSkipped = z.infer<typeof mediaSkippedResultSchema>
+
+export const BRIDGE_MEDIA_VERB_SPECS = {
+  'native.media.pick': {
+    params: mediaPickParamsSchema,
+    result: mediaPickResultSchema
+  },
+  [BRIDGE_PHOTO_LIBRARY_VERB]: {
+    params: photoLibraryParamsSchema,
+    result: mediaPickResultSchema
+  },
+  'native.media.read': {
+    params: mediaReadParamsSchema,
+    result: mediaReadResultSchema
+  },
+  'native.media.release': {
+    params: mediaReleaseParamsSchema,
+    result: mediaReleaseResultSchema
+  },
+  'native.media.name': {
+    params: mediaNameParamsSchema,
+    result: mediaNameResultSchema
+  },
+  'native.media.skipped': {
+    params: mediaSkippedParamsSchema,
+    result: mediaSkippedResultSchema
+  }
+}
