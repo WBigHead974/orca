@@ -29,7 +29,9 @@ export function hmsAuthorization(credentials: HmsCredentials, now: () => number 
   let cached: { issuedAt: number; expiresAt: number; token: string } | undefined
   return () => {
     const issuedAt = Math.floor(now() / 1000)
-    if (cached && issuedAt >= cached.issuedAt && issuedAt < cached.expiresAt - 60) return cached.token
+    if (cached && issuedAt >= cached.issuedAt && issuedAt < cached.expiresAt - 60) {
+      return cached.token
+    }
     const expiresAt = issuedAt + JWT_LIFETIME_SECONDS
     const payload = Buffer.from(JSON.stringify({
       aud: SERVICE_ACCOUNT_AUDIENCE,
