@@ -72,7 +72,7 @@ struct Orca {
             'loadDeviceStoreKey', 'saveDeviceStoreKey',
             'loadRelaySecret', 'saveRelaySecret', 'deleteRelaySecret', 'resolveRelayDirector',
             'hasAttentionWidgets', 'syncAttentionWidget', 'takeAttentionLaunch',
-            'pickPhotos', 'readPhoto', 'releasePhoto', 'dictationAudio', 'dictationSpeech'],
+            'pickPhotos', 'openPhoto', 'readPhoto', 'releasePhoto', 'dictationAudio', 'dictationSpeech'],
           controller: this.controller,
           permission: PROXY_PERMISSION
         })

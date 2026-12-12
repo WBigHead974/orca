@@ -13,11 +13,7 @@ import { BridgeNativeVerbRefusedError } from '../../src/mobile-web-shell/host-br
 import { MediaHandleRegistry } from '../../src/mobile-web-shell/native-capabilities/media-handle-registry'
 import { requestHarmonyNative } from '../native-request'
 
-const photoSelectionSchema = z.strictObject({
-  items: z.array(mediaItemSchema).max(BRIDGE_MEDIA_MAX_LIVE_HANDLES),
-  unreadable: z.number().int().nonnegative(),
-  tooLarge: z.number().int().nonnegative()
-})
+const selectedHandles = z.array(mediaItemSchema.shape.handle).max(BRIDGE_MEDIA_MAX_LIVE_HANDLES)
 
 export const HARMONY_PHOTO_VERBS = [
   BRIDGE_PHOTO_LIBRARY_VERB,
@@ -56,19 +52,44 @@ export function createHarmonyPhotoLibrary() {
             throw new BridgeNativeVerbRefusedError('native_media_handle_cap', 'Photos are busy')
           }
           const raw = await requestHarmonyNative('pickPhotos', capacity)
-          const { items, unreadable, tooLarge } = photoSelectionSchema.parse(
-            JSON.parse(raw ?? 'null')
-          )
-          if (disposed) {
-            items.forEach(({ handle }) => discard(handle))
-            return { items: [] }
-          }
-          skipped = {
-            count: Math.min(unreadable + tooLarge, BRIDGE_MEDIA_MAX_LIVE_HANDLES),
-            reason: unreadable > 0 ? 'unreadable' : tooLarge > 0 ? 'native_media_too_large' : null
-          }
-          return {
-            items: registry.mint(items.map(({ handle, ...item }) => ({ ...item, uri: handle })))
+          const handles = selectedHandles.parse(JSON.parse(raw ?? 'null'))
+          const staged = []
+          const owned = new Set<string>()
+          let unreadable = 0
+          let tooLarge = 0
+          try {
+            for (const handle of handles) {
+              if (disposed) {
+                break
+              }
+              const opened = await requestHarmonyNative('openPhoto', handle)
+              if (opened === 'tooLarge') {
+                tooLarge += 1
+              } else if (opened === 'unreadable') {
+                unreadable += 1
+              } else {
+                const item = mediaItemSchema.parse(JSON.parse(opened ?? 'null'))
+                staged.push({ uri: handle, mime: item.mime, byteLength: item.byteLength })
+              }
+            }
+            if (disposed) {
+              return { items: [] }
+            }
+            skipped = {
+              count: unreadable + tooLarge,
+              reason: unreadable > 0 ? 'unreadable' : tooLarge > 0 ? 'native_media_too_large' : null
+            }
+            const items = registry.mint(staged)
+            for (const { uri } of staged) {
+              owned.add(uri)
+            }
+            return { items }
+          } finally {
+            for (const handle of handles) {
+              if (!owned.has(handle)) {
+                discard(handle)
+              }
+            }
           }
         }
         case 'native.media.read': {

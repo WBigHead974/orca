@@ -23,7 +23,7 @@ type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey' |
   'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector' |
   'hasAttentionWidgets' | 'syncAttentionWidget' | 'takeAttentionLaunch' |
-  'pickPhotos' | 'readPhoto' | 'releasePhoto' | 'dictationAudio' | 'dictationSpeech'
+  'pickPhotos' | 'openPhoto' | 'readPhoto' | 'releasePhoto' | 'dictationAudio' | 'dictationSpeech'
 
 const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
@@ -249,6 +249,10 @@ export class HarmonyWebBridge {
 
   pickPhotos(id: number, limit: number): void {
     this.runNativeRequest(id, 'pickPhotos', () => this.photos.pick(limit)).catch(() => {})
+  }
+
+  openPhoto(id: number, handle: string): void {
+    this.runNativeRequest(id, 'openPhoto', async () => this.photos.open(handle)).catch(() => {})
   }
 
   readPhoto(id: number, handle: string, offset: number, length: number): void {

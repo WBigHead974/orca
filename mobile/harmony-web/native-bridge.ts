@@ -18,6 +18,7 @@ export type HarmonyNativeOperation =
   | 'syncAttentionWidget'
   | 'takeAttentionLaunch'
   | 'pickPhotos'
+  | 'openPhoto'
   | 'readPhoto'
   | 'releasePhoto'
   | 'dictationAudio'
@@ -75,6 +76,7 @@ export type HarmonyNative = {
   syncAttentionWidget(id: number, payload: string): void
   takeAttentionLaunch(id: number): void
   pickPhotos(id: number, limit: number): void
+  openPhoto(id: number, handle: string): void
   readPhoto(id: number, handle: string, offset: number, length: number): void
   releasePhoto(id: number, handle: string): void
   dictationAudio(id: number, action: string, value: number): void
