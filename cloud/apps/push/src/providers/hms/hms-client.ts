@@ -34,8 +34,12 @@ export class HmsClient {
 
   async send(delivery: PushDelivery, device: { token: string }): Promise<PushProviderOutcome> {
     const remainingSeconds = Math.ceil((delivery.expiresAt - (this.options.now ?? Date.now)()) / 1000)
-    if (remainingSeconds <= 0) return { status: 'error', reason: 'expired' }
-    if (delivery.orca.kind === 'dismiss') return { status: 'error', reason: 'hms_dismiss_unsupported' }
+    if (remainingSeconds <= 0) {
+      return { status: 'error', reason: 'expired' }
+    }
+    if (delivery.orca.kind === 'dismiss') {
+      return { status: 'error', reason: 'hms_dismiss_unsupported' }
+    }
     const body = {
       payload: {
         notification: {
@@ -68,7 +72,9 @@ export class HmsClient {
         body: JSON.stringify(body)
       })
       const data = HmsResponse.safeParse(await response.json().catch(() => null))
-      if (response.ok && data.success && data.data.code === '80000000') return { status: 'sent' }
+      if (response.ok && data.success && data.data.code === '80000000') {
+        return { status: 'sent' }
+      }
       const code = data.success ? data.data.code : undefined
       if (data.success && (code === '80100000' || code === '80300007') && data.data.msg) {
         if (reportsInvalidToken(data.data.msg, device.token)) {
