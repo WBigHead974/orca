@@ -15,8 +15,14 @@ export type RemotePushHostSupport = {
 
 const NO_HOST_IDS: readonly string[] = []
 
+function startRemotePushProbe(client: RpcClient, onSupport: (supported: boolean) => void) {
+  return startRuntimeCapabilityProbe(client, (capabilities) =>
+    onSupport(capabilities.includes(NOTIFICATIONS_REMOTE_PUSH_CAPABILITY))
+  )
+}
+
 // Wait for status replies before offering push or an update prompt; silence cannot prove a current desktop lacks support.
-export function useRemotePushCapableHosts(): RemotePushHostSupport {
+export function useRemotePushCapableHosts(probeHost = startRemotePushProbe): RemotePushHostSupport {
   const [hostIds, setHostIds] = useState<string[]>([])
   const [hostsLoaded, setHostsLoaded] = useState(false)
   const [supportedByHostId, setSupportedByHostId] = useState<Record<string, boolean>>({})
@@ -70,16 +76,16 @@ export function useRemotePushCapableHosts(): RemotePushHostSupport {
           const { [hostId]: _removed, ...remaining } = previous
           return remaining
         })
-        const stop = startRuntimeCapabilityProbe(client, (capabilities) => {
+        const stop = probeHost(client, (supported) => {
           setSupportedByHostId((previous) => ({
             ...previous,
-            [hostId]: capabilities.includes(NOTIFICATIONS_REMOTE_PUSH_CAPABILITY)
+            [hostId]: supported
           }))
         })
         probes.set(hostId, { client, stop })
       }
     }
-  }, [clients])
+  }, [clients, probeHost])
 
   useEffect(() => {
     const probes = probesRef.current

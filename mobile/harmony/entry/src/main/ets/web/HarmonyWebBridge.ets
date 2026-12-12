@@ -14,6 +14,8 @@ import { PhotoLibrary } from './PhotoLibrary'
 import { DictationMicrophone } from './DictationMicrophone'
 import { DictationRecognizer } from './DictationRecognizer'
 import { listenForDictationBackground } from './DictationForeground'
+import { harmonyDevicePushToken, harmonyNotificationPermission } from './PushNotifications'
+import { listenForPushNotificationLaunch, takePushNotificationLaunch } from './PushNotificationLaunch'
 import { requestRelayDirector } from './RelayDirector'
 import { listenForAttentionLaunch, takeAttentionLaunch } from '../attention/AttentionLaunch'
 import { attentionWidgetIds, refreshAttentionWidgets, writeAttentionWidget } from '../attention/AttentionWidgetStore'
@@ -23,7 +25,8 @@ type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey' |
   'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector' |
   'hasAttentionWidgets' | 'syncAttentionWidget' | 'takeAttentionLaunch' |
-  'pickPhotos' | 'openPhoto' | 'readPhoto' | 'releasePhoto' | 'dictationAudio' | 'dictationSpeech'
+  'pickPhotos' | 'openPhoto' | 'readPhoto' | 'releasePhoto' | 'dictationAudio' | 'dictationSpeech' |
+  'notificationPermission' | 'getPushToken' | 'takePushNotificationLaunch'
 
 const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
@@ -49,6 +52,7 @@ export class HarmonyWebBridge {
   private attentionWork: Promise<void> = Promise.resolve()
   private unlistenAttention: (() => void) | undefined
   private unlistenBackground: (() => void) | undefined
+  private unlistenPush: (() => void) | undefined
 
   constructor(controller: webview.WebviewController, context: () => common.UIAbilityContext, shellWindow: HarmonyWindow) {
     this.controller = controller
@@ -187,6 +191,10 @@ export class HarmonyWebBridge {
 
   documentReady(): void {
     this.ready = true
+    this.unlistenPush?.()
+    this.unlistenPush = listenForPushNotificationLaunch(() => {
+      this.evaluate('window.orcaHarmonyPushNotificationLaunch?.()').catch(() => {})
+    })
     this.unlistenBackground?.()
     this.unlistenBackground = listenForDictationBackground(() => {
       this.microphone.interrupt('blocked').catch(() => {})
@@ -303,6 +311,8 @@ export class HarmonyWebBridge {
   }
 
   resetDocument(): void {
+    this.unlistenPush?.()
+    this.unlistenPush = undefined
     this.unlistenAttention?.()
     this.unlistenAttention = undefined
     this.unlistenBackground?.()
@@ -313,6 +323,18 @@ export class HarmonyWebBridge {
     this.photos.reset()
     this.microphone.interrupt(null).catch(() => {})
     this.speech.reset()
+  }
+
+  notificationPermission(id: number, request: boolean): void {
+    this.runNativeRequest(id, 'notificationPermission', () => harmonyNotificationPermission(this.context(), request === true)).catch(() => {})
+  }
+
+  getPushToken(id: number): void {
+    this.runNativeRequest(id, 'getPushToken', harmonyDevicePushToken).catch(() => {})
+  }
+
+  takePushNotificationLaunch(id: number): void {
+    this.runNativeRequest(id, 'takePushNotificationLaunch', async () => takePushNotificationLaunch()).catch(() => {})
   }
 
   dispose(): void {

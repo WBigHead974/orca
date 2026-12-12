@@ -126,6 +126,16 @@ export const NOTIFICATION_METHODS = [
     handler: async (params, context) => pushCoverage(params, context)
   }),
   defineMethod({
+    name: 'notifications.pushAvailability',
+    permission: 'pairing-admin',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, { runtime, clientKind, pairedDeviceId }) => ({
+      harmonyos:
+        clientKind === 'mobile' && Boolean(pairedDeviceId) && (await runtime.supportsHarmonyPush())
+    })
+  }),
+  defineMethod({
     name: 'notifications.registerPush',
     permission: 'pairing-admin',
     share: 'not-shared',

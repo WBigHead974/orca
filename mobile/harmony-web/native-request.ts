@@ -26,6 +26,8 @@ type RequestArgs =
         | 'loadDeviceStoreKey'
         | 'hasAttentionWidgets'
         | 'takeAttentionLaunch'
+        | 'getPushToken'
+        | 'takePushNotificationLaunch'
     ]
   | [
       operation:
@@ -42,6 +44,7 @@ type RequestArgs =
   | [operation: 'saveHostToken' | 'saveRelaySecret', key: string, secret: string]
   | [operation: 'resolveRelayDirector', endpoint: string, body: string, timeoutMs: number]
   | [operation: 'pickPhotos', limit: number]
+  | [operation: 'notificationPermission', request: boolean]
   | [operation: 'readPhoto', handle: string, offset: number, length: number]
   | [operation: 'openPhoto' | 'releasePhoto', handle: string]
   | [operation: 'dictationAudio', action: 'start' | 'read' | 'stop', value: number]
@@ -50,6 +53,22 @@ type RequestArgs =
       action: 'status' | 'start' | 'read' | 'finish' | 'cancel',
       locale: string
     ]
+
+function nativeRequestTimeout(args: RequestArgs): number {
+  if (args[0] === 'scanPairing' || args[0] === 'pickPhotos') {
+    return 300_000
+  }
+  if (args[0] === 'resolveRelayDirector') {
+    return args[3] + 1_000
+  }
+  if (args[0] === 'dictationAudio' && args[1] === 'start') {
+    return 29_000
+  }
+  if (args[0] === 'notificationPermission' && args[1]) {
+    return 120_000
+  }
+  return 10_000
+}
 
 export function requestHarmonyNative(...args: RequestArgs): Promise<string | null> {
   const [operation, value, payload, timeoutMs] = args
@@ -64,16 +83,7 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
         reject(new Error(`HarmonyOS native operation failed: ${operation}`))
       }
     }
-    const timer = setTimeout(
-      () => complete(false),
-      operation === 'scanPairing' || operation === 'pickPhotos'
-        ? 300_000
-        : operation === 'resolveRelayDirector'
-          ? timeoutMs + 1_000
-          : operation === 'dictationAudio' && value === 'start'
-            ? 29_000
-            : 10_000
-    )
+    const timer = setTimeout(() => complete(false), nativeRequestTimeout(args))
     pending.set(id, { operation, complete })
     try {
       const native = harmonyNative()
@@ -149,6 +159,15 @@ export function requestHarmonyNative(...args: RequestArgs): Promise<string | nul
           break
         case 'dictationSpeech':
           native.dictationSpeech(id, value, payload)
+          break
+        case 'notificationPermission':
+          native.notificationPermission(id, value)
+          break
+        case 'getPushToken':
+          native.getPushToken(id)
+          break
+        case 'takePushNotificationLaunch':
+          native.takePushNotificationLaunch(id)
           break
       }
     } catch {

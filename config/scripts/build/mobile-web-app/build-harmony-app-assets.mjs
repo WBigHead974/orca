@@ -32,6 +32,7 @@ const harmonyAliasTargets = new Map(
     'src/platform/clipboard/clipboard': 'harmony-clipboard.ts',
     'src/platform/external-links/external-link': 'harmony-external-link.ts',
     'src/notifications/mobile-notifications': 'harmony-noop-seams.ts',
+    'src/notifications/push-registration/push-token': 'harmony-push-token.ts',
     'src/notifications/delivery-policy/notification-opt-in-gate': 'harmony-noop-seams.ts',
     'src/session/session-view-opt-in-gate': 'harmony-noop-seams.ts',
     'src/home/use-home-spare-page': 'harmony-noop-seams.ts',

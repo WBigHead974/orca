@@ -120,7 +120,7 @@ export default function NotificationsScreen({
 
   const openSystemSettings = () =>
     void operations
-      .openSettings()
+      .openSettings?.()
       .catch(() =>
         setError(
           t(
@@ -156,7 +156,7 @@ export default function NotificationsScreen({
             />
           }
         />
-        {notificationsBlocked ? (
+        {notificationsBlocked && operations.openSettings ? (
           <ListRow
             key="systemSettings"
             title={t('settings.notificationSettingsScreen.openSettings', 'Open Settings')}

@@ -4360,6 +4360,7 @@
       "needsNewerOrca": "推送通知需要更新的版本。"
     },
     "notificationSettingsScreen": {
+      "harmonyUnavailable": "当前连接的电脑无法提供推送通知。",
       "description": "智能体需要你提供输入或已完成任务时，在此设备上接收通知",
       "enableNotifications": "启用通知",
       "loadFailed": "无法加载通知设置。请重试",

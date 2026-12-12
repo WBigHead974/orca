@@ -9,6 +9,7 @@ const shellScreens = new Set([
   '/browser-settings',
   '/connection-log',
   '/native-chat-settings',
+  '/notifications',
   '/settings',
   '/terminal-font-settings',
   '/terminal-keys',
