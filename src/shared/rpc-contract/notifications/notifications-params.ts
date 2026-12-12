@@ -59,6 +59,9 @@ export const NotificationRegisterPushParams = lazyZodSchema(() =>
     .refine((params) => params.platform !== 'ios' || params.apnsEnvironment !== undefined, {
       message: 'apnsEnvironment is required for ios'
     })
+    .refine((params) => params.platform !== 'harmonyos' || params.apnsEnvironment === undefined, {
+      message: 'apnsEnvironment is not supported for HarmonyOS'
+    })
 )
 
 export const NotificationsSubscribeParams = lazyZodSchema(() =>

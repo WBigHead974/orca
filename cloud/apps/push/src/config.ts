@@ -1,5 +1,6 @@
 import { PUSH_DEFAULTS } from '@orca-cloud/push-contract/push-limits'
 import { z } from 'zod'
+import { readHmsCredentials, type HmsCredentials } from './providers/hms/hms-credentials.js'
 
 export const PUSH_DATABASE_POOL_MAX = 10
 
@@ -32,6 +33,10 @@ const EnvSchema = z.object({
   ),
   ORCA_PUSH_APNS_TOPIC: z.string().min(1).max(255).default(PUSH_DEFAULTS.apnsTopic),
   ORCA_PUSH_FCM_PROJECT_ID: z.string().regex(/^[a-z0-9-]{4,64}$/),
+  ORCA_PUSH_HMS_PROJECT_ID: z.string().regex(/^\d{1,32}$/).optional(),
+  ORCA_PUSH_HMS_SERVICE_ACCOUNT: OptionalTextSchema,
+  ORCA_PUSH_HMS_CATEGORY: z.string().regex(/^[A-Z][A-Z_]{0,31}$/).default('MARKETING'),
+  ORCA_PUSH_HMS_TEST_MESSAGE: z.enum(['true', 'false']).default('false'),
   // How many proxies append to x-forwarded-for after the client. 0 is Cloud Run
   // alone; raise it to 1 when a load balancer fronts the service.
   ORCA_PUSH_TRUSTED_PROXY_HOPS: z.coerce.number().int().nonnegative().max(8).default(0)
@@ -49,6 +54,7 @@ export type PushConfig = {
   apns?: ApnsCredentials
   apnsTopic: string
   fcmProjectId: string
+  hms?: { projectId: string; credentials: HmsCredentials; category: string; testMessage: boolean }
   trustedProxyHops: number
 }
 
@@ -93,6 +99,11 @@ export function loadPushConfig(env: NodeJS.ProcessEnv = process.env): PushConfig
       ])
     )
   )
+  const projectId = parsed.ORCA_PUSH_HMS_PROJECT_ID
+  const account = parsed.ORCA_PUSH_HMS_SERVICE_ACCOUNT
+  if (Boolean(projectId) !== Boolean(account)) {
+    throw new Error('HMS project id and service account must be configured together')
+  }
   return {
     mode: parsed.ORCA_PUSH_MODE,
     port: parsed.PORT,
@@ -103,6 +114,16 @@ export function loadPushConfig(env: NodeJS.ProcessEnv = process.env): PushConfig
     apns: readApnsCredentials(parsed),
     apnsTopic: parsed.ORCA_PUSH_APNS_TOPIC,
     fcmProjectId: parsed.ORCA_PUSH_FCM_PROJECT_ID,
+    ...(projectId && account
+      ? {
+          hms: {
+            projectId,
+            credentials: readHmsCredentials(account),
+            category: parsed.ORCA_PUSH_HMS_CATEGORY,
+            testMessage: parsed.ORCA_PUSH_HMS_TEST_MESSAGE === 'true'
+          }
+        }
+      : {}),
     trustedProxyHops: parsed.ORCA_PUSH_TRUSTED_PROXY_HOPS
   }
 }

@@ -1041,6 +1041,7 @@
     "mobileWeb.bundle.manifest",
     "mobileWeb.bundle.range",
     "notifications.getMissedSince",
+    "notifications.pushAvailability",
     "notifications.pushCoverage",
     "notifications.registerPush",
     "notifications.reportDesktopPresence",

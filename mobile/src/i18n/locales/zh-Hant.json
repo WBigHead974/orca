@@ -4356,6 +4356,7 @@
       "needsNewerOrca": "推播通知需要更新的版本。"
     },
     "notificationSettingsScreen": {
+      "harmonyUnavailable": "目前連線的電腦無法提供推送通知。",
       "description": "當代理程式需要你的回應或完成任務時，在此裝置上接收通知。",
       "enableNotifications": "啟用通知",
       "loadFailed": "無法載入通知設定，請再試一次。",

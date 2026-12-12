@@ -141,6 +141,7 @@
       "needsNewerOrca": "Push notifications need a newer version."
     },
     "notificationSettingsScreen": {
+      "harmonyUnavailable": "Push notifications are unavailable on the connected computers.",
       "loadFailed": "Could not load notification settings. Try again.",
       "saveFailed": "Could not save notification settings. Try again.",
       "notificationsBlocked": "Notifications are disabled in system settings.",

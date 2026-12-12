@@ -140,6 +140,12 @@ export class DesktopPushService {
     })
   }
 
+  async supportsHarmonyPush(): Promise<boolean> {
+    return (
+      !this.stopped && this.deliveryMode !== 'disabled' && (await this.client.supportsHarmonyPush())
+    )
+  }
+
   async register(input: MobilePushRegisterInput): Promise<MobilePushRegisterResult> {
     if (this.deliveryMode === 'disabled') {
       return { registered: false, reason: 'gateway_rejected' }
