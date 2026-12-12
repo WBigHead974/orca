@@ -11,7 +11,7 @@ import {
 } from '../host-auth/host-challenge-answering.test-fixture.js'
 import { openInMemoryPushDatabase } from '../database/push-database.js'
 import type { CloudDatabase as PushDatabase } from '@orca-cloud/cloud-database/cloud-database'
-import { createPushServer } from '../push-server.js'
+import { createPushServer, type PushServerOptions } from '../push-server.js'
 
 export const GATEWAY_ORIGIN = 'https://push.onorca.dev'
 export const APNS_TOKEN = 'a'.repeat(64)
@@ -58,14 +58,18 @@ type ChallengeWire = {
   expiresAt: number
 }
 
-export async function createPushServerHarness() {
+export async function createPushServerHarness(
+  config: Partial<PushConfig> = {},
+  options: Pick<PushServerOptions, 'hmsFetch'> = {}
+) {
   const database: PushDatabase = await openInMemoryPushDatabase()
   let clock = 1_700_000_000_000
   const apnsRequests: ApnsRequest[] = []
   const fcmRequests: FcmRequest[] = []
   let apnsResponse: ApnsResponse = { status: 200, body: '' }
   let fcmResponse: FcmResponse = { status: 200, body: '{}' }
-  const server = createPushServer(testPushConfig(), database, {
+  const server = createPushServer({ ...testPushConfig(), ...config }, database, {
+    ...options,
     now: () => clock,
     apnsTransport: async (request) => {
       apnsRequests.push(request)

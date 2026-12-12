@@ -11,6 +11,13 @@ import { resolveRelayEndpoint } from '../../../../src/shared/remote-runtime/rela
 import { resolvePairingInviteThroughDirector } from '../../../../mobile/src/pairing/mobile-relay-invite-director'
 import { DIRECTOR_URL, DIRECTOR_VARS, EDGE_URL, FRONT_DOOR_URL, baseEnv, hostNamespace, phoneSocketFactory, relaySigner, stubObjectGlobals, stubUpgradeGlobals, type RelaySigner } from './director-fixture'
 
+// The contract tests inject a socket factory, so they can run without Expo's native transport.
+vi.mock('../../../../mobile/src/transport/relay/relay-network', () => ({
+  openRelaySocket: () => {
+    throw new Error('Expected the injected phone socket factory')
+  }
+}))
+
 vi.mock('cloudflare:workers', () => ({
   DurableObject: class {
     constructor(

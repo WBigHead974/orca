@@ -7,6 +7,7 @@ import TerminalFontSettingsScreen from '../app/terminal-font-settings'
 import TerminalKeysScreen from '../app/terminal-keys'
 import TerminalSettingsScreen from '../app/terminal-settings'
 import { MobileHomeScreen } from '../src/home/MobileHomeScreen'
+import { startPushTokenSync } from '../src/notifications/push-registration'
 import { startMobileUiLanguage } from '../src/i18n/ui-language-preference'
 import { translate } from '../src/i18n/mobile-i18n'
 import { SideSafeArea } from '../src/layout/side-safe-area'
@@ -35,6 +36,8 @@ import {
   type HarmonyRouteEntry
 } from './router/harmony-router'
 import { HarmonySettingsMenu } from './router/harmony-settings-menu'
+import { HarmonyNotificationsSettings } from './router/harmony-notifications-settings'
+import { installHarmonyNotificationLaunch } from './router/harmony-notification-launch'
 import { HarmonyWorkspaceHostPicker } from './router/harmony-workspace-host-picker'
 import {
   createHarmonyWorkspaceLayer,
@@ -60,6 +63,7 @@ let openWorkspace: { id: number; close: () => void } | undefined
 
 const settingsScreens = new Map([
   ['/settings', HarmonySettingsMenu],
+  ['/notifications', HarmonyNotificationsSettings],
   ['/attention-widget', HarmonyAttentionSettings],
   ['/appearance-settings', AppearanceSettingsScreen],
   ['/terminal-settings', TerminalSettingsScreen],
@@ -95,6 +99,7 @@ function shellRouteScreen(entry: HarmonyRouteEntry) {
 }
 
 function HarmonyApp() {
+  useLayoutEffect(startPushTokenSync, [])
   useLayoutEffect(() => {
     startup.inert = true
     startup.dataset.ready = ''
@@ -185,6 +190,7 @@ async function boot(): Promise<void> {
     return
   }
   root.render(<HarmonyApp />)
+  installHarmonyNotificationLaunch(router)
 }
 
 async function recoverLegacyPairing(): Promise<void> {

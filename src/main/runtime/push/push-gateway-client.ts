@@ -22,6 +22,8 @@ const RegisterResponseSchema = lazyZodSchema(() =>
   z.object({ registrationId: z.string().min(1).max(512) })
 )
 
+const PushCapabilitiesResponseSchema = lazyZodSchema(() => z.object({ harmonyos: z.boolean() }))
+
 const SendResponseSchema = lazyZodSchema(() =>
   z.object({
     results: z
@@ -108,6 +110,19 @@ export class PushGatewayClient {
     })
     const parsed = await readPushGatewayJson(response, RegisterResponseSchema)
     return parsed.ok ? { ok: true, registrationId: parsed.value.registrationId } : parsed
+  }
+
+  async supportsHarmonyPush(): Promise<boolean> {
+    const response = await this.authorized('/v1/devices/capabilities', { method: 'GET' })
+    if (response.ok && response.response.status === 404) {
+      await cancelUnreadResponseBody(response.response)
+      return false
+    }
+    const parsed = await readPushGatewayJson(response, PushCapabilitiesResponseSchema)
+    if (!parsed.ok) {
+      throw new Error('Push gateway capability is unavailable')
+    }
+    return parsed.value.harmonyos
   }
 
   async deleteDevice(registrationId: string): Promise<boolean> {

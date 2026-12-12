@@ -16,6 +16,7 @@ export const PAIRED_DESKTOP_METHODS = [
   'mobileWeb.bundle.manifest',
   'mobileWeb.bundle.range',
   'notifications.getMissedSince',
+  'notifications.pushAvailability',
   'notifications.registerPush',
   'notifications.subscribe',
   'notifications.testPush',

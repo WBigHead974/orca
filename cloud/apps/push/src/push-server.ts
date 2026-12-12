@@ -37,12 +37,15 @@ import { PushObservability } from './push-observability.js'
 import { reserveRequestConnection } from './database/push-background-database.js'
 import { createPushReadiness } from './http/push-readiness.js'
 import { PushRequestDrain } from './http/push-request-drain.js'
+import { HmsClient } from './providers/hms/hms-client.js'
+import { hmsAuthorization } from './providers/hms/hms-credentials.js'
 
 export type PushServerOptions = {
   now?: () => number
   apnsTransport?: ApnsTransport
   fcmTransport?: FcmTransport
   fcmAccessToken?: () => Promise<string>
+  hmsFetch?: typeof globalThis.fetch
 }
 
 type PushVariables = { hostFingerprint: string }
@@ -76,8 +79,12 @@ export function createPushServer(
     reserveRequestConnection(database, config.databasePoolMax)
   )
   const apnsTransport = options.apnsTransport ?? (config.apns ? createApnsHttp2Transport() : null)
+  const hms = config.hms && config.mode === 'active'
+    ? new HmsClient({ ...config.hms, authorize: hmsAuthorization(config.hms.credentials, now), fetch: options.hmsFetch, now })
+    : undefined
   const dispatcher = new PushDispatcher({
     devices,
+    hms,
     ...(config.apns && apnsTransport
       ? {
           apns: new ApnsClient({
@@ -225,6 +232,9 @@ export function createPushServer(
       await context.req.json().catch(() => null)
     )
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
+    if (body.data.platform === 'harmonyos' && !hms) {
+      return context.json({ error: 'hms_not_configured' }, 409)
+    }
     const registered = await devices.upsert({
       hostFingerprint: context.get('hostFingerprint'),
       deviceId: body.data.deviceId,
@@ -256,6 +266,8 @@ export function createPushServer(
     context.json({ devices: await devices.list(context.get('hostFingerprint')) })
   )
 
+  app.get('/v1/devices/capabilities', (context) => context.json({ harmonyos: hms !== undefined }))
+
   app.post('/v1/send', limitBody, async (context) => {
     const body = PushSendRequestSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
@@ -272,6 +284,11 @@ export function createPushServer(
       if (device.dead) {
         observability.record('send_dead')
         results.push({ registrationId, status: 'dead' })
+        continue
+      }
+      if (device.platform === 'harmonyos' && (!hms || body.data.notification.kind === 'dismiss')) {
+        observability.record('send_error')
+        results.push({ registrationId, status: 'error' })
         continue
       }
       const reservation = await deliveryStore.accept(

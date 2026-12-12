@@ -2,8 +2,57 @@ import { describe, expect, it, vi } from 'vitest'
 import { deriveRelayHostId } from '../mobile-cloud-relay/director/relay-http-client'
 import { buildPushChallengeFixture, createPushHostKeypair } from './push-host-challenge-fixtures'
 import { PushGatewaySession } from './push-gateway-session'
+import { PushGatewayClient } from './push-gateway-client'
 
 const ORIGIN = 'https://push.onorca.dev'
+
+it('keeps a temporary gateway error distinct from unsupported HarmonyOS push', async () => {
+  const keypair = createPushHostKeypair()
+  const hostFingerprint = deriveRelayHostId(keypair.publicKey)
+  const now = 1_770_000_000_000
+  const capabilities = [
+    new Response(null, { status: 503 }),
+    Response.json({ harmonyos: false }),
+    new Response(null, { status: 404 }),
+    Response.json({ harmonyos: true })
+  ]
+  const client = new PushGatewayClient({
+    gatewayUrl: ORIGIN,
+    keypair,
+    now: () => now,
+    fetch: async (input) => {
+      const path = new URL(String(input)).pathname
+      if (path === '/v1/host/challenge') {
+        return Response.json(
+          buildPushChallengeFixture({
+            hostKeypair: keypair,
+            gatewayOrigin: ORIGIN,
+            hostFingerprint,
+            issuedAt: now
+          }).challenge
+        )
+      }
+      if (path === '/v1/host/session') {
+        return Response.json({
+          sessionToken: 'session-1',
+          expiresAt: now + 3_600_000,
+          hostFingerprint
+        })
+      }
+      const response = capabilities.shift()
+      if (path !== '/v1/devices/capabilities' || !response) {
+        throw new Error('Unexpected capability request')
+      }
+      return response
+    }
+  })
+  await expect(client.supportsHarmonyPush()).rejects.toThrow(
+    'Push gateway capability is unavailable'
+  )
+  await expect(client.supportsHarmonyPush()).resolves.toBe(false)
+  await expect(client.supportsHarmonyPush()).resolves.toBe(false)
+  await expect(client.supportsHarmonyPush()).resolves.toBe(true)
+})
 
 describe('PushGatewaySession clock refusals', () => {
   it('signs in again as soon as an ahead clock is set back, instead of waiting out the cache', async () => {

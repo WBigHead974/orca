@@ -1,6 +1,7 @@
 import type { ApnsClient } from '../providers/apns/apns-client.js'
 import type { PushDeviceRegistryStore } from '../devices/device-registry-store.js'
 import type { FcmClient } from '../providers/fcm/fcm-client.js'
+import type { HmsClient } from '../providers/hms/hms-client.js'
 import { fingerprintLogPrefix } from '../host-auth/host-fingerprint.js'
 import type { PushDelivery } from './push-delivery-message.js'
 import type { PushProviderOutcome } from '../providers/push-provider-outcome.js'
@@ -9,6 +10,7 @@ export type PushDispatcherOptions = {
   devices: PushDeviceRegistryStore
   apns?: ApnsClient
   fcm?: FcmClient
+  hms?: HmsClient
   onOutcome?: (outcome: PushProviderOutcome['status']) => void
 }
 
@@ -27,6 +29,10 @@ export class PushDispatcher {
             apnsEnvironment: device.apnsEnvironment ?? 'production'
           })
         : { status: 'error', reason: 'apns_not_configured' }
+    } else if (device.platform === 'harmonyos') {
+      outcome = this.options.hms
+        ? await this.options.hms.send(delivery, { token: device.token })
+        : { status: 'error', reason: 'hms_not_configured' }
     } else {
       outcome = this.options.fcm
         ? await this.options.fcm.send(delivery, { token: device.token })

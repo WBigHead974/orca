@@ -6,6 +6,8 @@ import type {
 
 // Use raw APNs/FCM tokens because Orca’s gateway talks directly to providers, not Expo’s push service.
 
+export const cacheDevicePushToken = true
+
 export type MobilePushToken = {
   readonly platform: MobilePushPlatform
   readonly token: string
