@@ -10,6 +10,10 @@ import {
   readLegacyPairingCredential, readRelaySecret, writeDeviceStoreKey, writeHostToken, writeRelaySecret
 } from './PairingCredential'
 import { scanPairingCode } from './PairingScanner'
+import { PhotoLibrary } from './PhotoLibrary'
+import { DictationMicrophone } from './DictationMicrophone'
+import { DictationRecognizer } from './DictationRecognizer'
+import { listenForDictationBackground } from './DictationForeground'
 import { requestRelayDirector } from './RelayDirector'
 import { listenForAttentionLaunch, takeAttentionLaunch } from '../attention/AttentionLaunch'
 import { attentionWidgetIds, refreshAttentionWidgets, writeAttentionWidget } from '../attention/AttentionWidgetStore'
@@ -18,7 +22,8 @@ type NativeOperation = 'copyText' | 'openLink' | 'scanPairing' |
   'loadHostToken' | 'saveHostToken' | 'deleteHostToken' | 'readLegacyPairingCredential' |
   'deleteLegacyPairingCredential' | 'readText' | 'loadDeviceStoreKey' | 'saveDeviceStoreKey' |
   'loadRelaySecret' | 'saveRelaySecret' | 'deleteRelaySecret' | 'resolveRelayDirector' |
-  'hasAttentionWidgets' | 'syncAttentionWidget' | 'takeAttentionLaunch'
+  'hasAttentionWidgets' | 'syncAttentionWidget' | 'takeAttentionLaunch' |
+  'pickPhotos' | 'openPhoto' | 'readPhoto' | 'releasePhoto' | 'dictationAudio' | 'dictationSpeech'
 
 const MAX_CLIPBOARD_TEXT_LENGTH = 640 * 1024
 
@@ -34,17 +39,24 @@ export class HarmonyWebBridge {
   private readonly sockets: HarmonySockets
   private readonly context: () => common.UIAbilityContext
   private readonly shellWindow: HarmonyWindow
+  private readonly photos = new PhotoLibrary()
+  private readonly speech = new DictationRecognizer()
+  private readonly microphone: DictationMicrophone
   private active = true
   private document = 0
   private ready = false
   private credentialWork: Promise<void> = Promise.resolve()
   private attentionWork: Promise<void> = Promise.resolve()
   private unlistenAttention: (() => void) | undefined
+  private unlistenBackground: (() => void) | undefined
 
   constructor(controller: webview.WebviewController, context: () => common.UIAbilityContext, shellWindow: HarmonyWindow) {
     this.controller = controller
     this.context = context
     this.shellWindow = shellWindow
+    this.microphone = new DictationMicrophone(
+      (active) => shellWindow.keepScreenAwake(active), (pcm) => this.speech.feed(pcm)
+    )
     this.sockets = new HarmonySockets((id, event) => {
       this.deliverSocketEvent(id, event)
     })
@@ -175,6 +187,11 @@ export class HarmonyWebBridge {
 
   documentReady(): void {
     this.ready = true
+    this.unlistenBackground?.()
+    this.unlistenBackground = listenForDictationBackground(() => {
+      this.microphone.interrupt('blocked').catch(() => {})
+      this.speech.reset()
+    })
     this.unlistenAttention?.()
     this.unlistenAttention = listenForAttentionLaunch(() => {
       this.evaluate('window.orcaHarmonyAttentionLaunch?.()').catch(() => {})
@@ -230,6 +247,51 @@ export class HarmonyWebBridge {
     this.runNativeRequest(id, 'scanPairing', () => scanPairingCode(this.context())).catch(() => {})
   }
 
+  pickPhotos(id: number, limit: number): void {
+    this.runNativeRequest(id, 'pickPhotos', () => this.photos.pick(limit)).catch(() => {})
+  }
+
+  openPhoto(id: number, handle: string): void {
+    this.runNativeRequest(id, 'openPhoto', async () => this.photos.open(handle)).catch(() => {})
+  }
+
+  readPhoto(id: number, handle: string, offset: number, length: number): void {
+    this.runNativeRequest(id, 'readPhoto', async () => this.photos.read(handle, offset, length)).catch(() => {})
+  }
+
+  releasePhoto(id: number, handle: string): void {
+    this.runNativeRequest(id, 'releasePhoto', async () => {
+      this.photos.release(handle)
+      return undefined
+    }).catch(() => {})
+  }
+
+  dictationAudio(id: number, action: string, value: number): void {
+    this.runNativeRequest(id, 'dictationAudio', async () => {
+      switch (action) {
+        case 'start': return this.microphone.start(this.context(), value)
+        case 'read': return this.microphone.read(value)
+        case 'stop': return this.microphone.stop()
+        default: throw new Error('Invalid microphone operation')
+      }
+    }).catch(() => {})
+  }
+
+  dictationSpeech(id: number, action: string, locale: string): void {
+    this.runNativeRequest(id, 'dictationSpeech', async () => {
+      switch (action) {
+        case 'status': return this.speech.availability(locale)
+        case 'start': return this.speech.start(locale)
+        case 'read': return this.speech.read()
+        case 'finish': return this.speech.finish()
+        case 'cancel':
+          this.speech.reset()
+          return undefined
+        default: throw new Error('Invalid speech operation')
+      }
+    }).catch(() => {})
+  }
+
   back(): void {
     const document = this.document
     this.evaluate('Boolean(window.orcaHarmonyBack?.())').then((handled) => {
@@ -243,9 +305,14 @@ export class HarmonyWebBridge {
   resetDocument(): void {
     this.unlistenAttention?.()
     this.unlistenAttention = undefined
+    this.unlistenBackground?.()
+    this.unlistenBackground = undefined
     this.document += 1
     this.ready = false
     this.sockets.reset()
+    this.photos.reset()
+    this.microphone.interrupt(null).catch(() => {})
+    this.speech.reset()
   }
 
   dispose(): void {

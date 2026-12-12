@@ -10,6 +10,10 @@
     { "name": "attention_widget_running", "value": "%s running" },
     { "name": "attention_widget_synced", "value": "Synced %s" },
     { "name": "attention_widget_all", "value": "View all" },
-    { "name": "attention_widget_row", "value": "Session %d" }
+    { "name": "attention_widget_row", "value": "Session %d" },
+    {
+      "name": "dictation_microphone_reason",
+      "value": "Use the microphone to dictate text in Orca."
+    }
   ]
 }

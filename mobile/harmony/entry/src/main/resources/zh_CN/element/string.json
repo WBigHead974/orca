@@ -7,6 +7,7 @@
     { "name": "attention_widget_running", "value": "%s 个运行中" },
     { "name": "attention_widget_synced", "value": "同步于 %s" },
     { "name": "attention_widget_all", "value": "查看全部" },
-    { "name": "attention_widget_row", "value": "待处理会话 %d" }
+    { "name": "attention_widget_row", "value": "待处理会话 %d" },
+    { "name": "dictation_microphone_reason", "value": "使用麦克风在 Orca 中听写文字。" }
   ]
 }
