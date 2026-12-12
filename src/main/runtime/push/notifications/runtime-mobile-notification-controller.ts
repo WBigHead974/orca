@@ -68,6 +68,7 @@ export type MobileNotificationEvent =
 
 /** The desktop push service, once it exists; absent on hosts that never started one. */
 export type MobilePushRegistrar = {
+  supportsHarmonyPush?(): Promise<boolean>
   test(deviceId: string): Promise<MobilePushTestResult>
   register(input: MobilePushRegisterInput): Promise<MobilePushRegisterResult>
   unregister(deviceId: string): Promise<{ unregistered: boolean }>
@@ -133,6 +134,9 @@ export class RuntimeMobileNotificationController {
   async testPushDevice(deviceId: string): Promise<MobilePushTestResult> {
     return (await this.pushRegistrar?.test(deviceId)) ?? { accepted: false, reason: 'unavailable' }
   }
+
+  supportsHarmonyPush = (): Promise<boolean> =>
+    this.pushRegistrar?.supportsHarmonyPush?.() ?? Promise.resolve(false)
 
   async unregisterPushDevice(deviceId: string): Promise<{ unregistered: boolean }> {
     return (await this.pushRegistrar?.unregister(deviceId)) ?? { unregistered: false }

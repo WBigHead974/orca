@@ -23,6 +23,9 @@ export type HarmonyNativeOperation =
   | 'releasePhoto'
   | 'dictationAudio'
   | 'dictationSpeech'
+  | 'notificationPermission'
+  | 'getPushToken'
+  | 'takePushNotificationLaunch'
 
 export type HarmonyNativeResult = {
   id: number
@@ -81,6 +84,9 @@ export type HarmonyNative = {
   releasePhoto(id: number, handle: string): void
   dictationAudio(id: number, action: string, value: number): void
   dictationSpeech(id: number, action: string, locale: string): void
+  notificationPermission(id: number, request: boolean): void
+  getPushToken(id: number): void
+  takePushNotificationLaunch(id: number): void
   triggerHaptic(kind: HarmonyHapticKind): void
   getWindowInsets(): string
   setSystemBarStyle(scheme: 'light' | 'dark'): void
@@ -93,6 +99,7 @@ declare global {
     orcaHarmonySocketEvent?: (id: number, event: HarmonySocketEvent) => void
     orcaHarmonyInsets?: (insets: HarmonyWindowInsets) => void
     orcaHarmonyAttentionLaunch?: () => void
+    orcaHarmonyPushNotificationLaunch?: () => void
   }
 }
 

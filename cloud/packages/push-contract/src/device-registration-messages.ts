@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { OpaqueIdSchema } from './wire-scalars.js'
 
-export const PushPlatformSchema = z.enum(['ios', 'android'])
+export const PushPlatformSchema = z.enum(['ios', 'android', 'harmonyos'])
 export const ApnsEnvironmentSchema = z.enum(['sandbox', 'production'])
 export const PushNotificationSourceSchema = z.enum([
   'agent-task-complete',
@@ -48,12 +48,15 @@ export const PushDeviceRegistrationRequestSchema = z
         message: 'apnsEnvironment is ios only'
       })
     }
-    if (!FCM_TOKEN_PATTERN.test(value.token)) {
+    if (value.platform === 'android' && !FCM_TOKEN_PATTERN.test(value.token)) {
       context.addIssue({
         code: 'custom',
         path: ['token'],
         message: 'android token must be an FCM registration string'
       })
+    }
+    if (value.platform === 'harmonyos' && !/^[\x21-\x7e]+$/.test(value.token)) {
+      context.addIssue({ code: 'custom', path: ['token'], message: 'HarmonyOS token must be visible ASCII' })
     }
   })
 

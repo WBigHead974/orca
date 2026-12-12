@@ -28,6 +28,7 @@ import {
 } from '../storage/preferences'
 import {
   addPushTokenListener,
+  cacheDevicePushToken,
   getDevicePushToken,
   type MobilePushToken
 } from './push-registration/push-token'
@@ -35,7 +36,8 @@ import { clearAppIconBadge } from './push-registration/app-icon-badge'
 
 const REQUEST_TIMEOUT_MS = 5_000
 const REMOVAL_TIMEOUT_MS = 2_000
-const TOKEN_TIMEOUT_MS = 2_000
+// The HarmonyOS bridge bounds the first Push Kit token request at ten seconds.
+const TOKEN_TIMEOUT_MS = cacheDevicePushToken ? 2_000 : 11_000
 
 type RegistrationRecords = { registered: Set<string>; pending: Set<string> }
 
@@ -98,7 +100,7 @@ async function currentToken(): Promise<MobilePushToken | null> {
   await ensureDesktopNotificationChannel()
   if (!tokenPromise) {
     const pending: Promise<MobilePushToken | null> = getDevicePushToken().then((token) => {
-      if (!token && tokenPromise === pending) {
+      if ((!token || !cacheDevicePushToken) && tokenPromise === pending) {
         tokenPromise = null
       }
       return token

@@ -7,7 +7,7 @@ export type MobilePushSource = (typeof MOBILE_PUSH_SOURCES)[number]
 export const MOBILE_PUSH_AGENT_STATES = ['needs-input', 'finished'] as const
 export type MobilePushAgentState = (typeof MOBILE_PUSH_AGENT_STATES)[number]
 
-export const MOBILE_PUSH_PLATFORMS = ['ios', 'android'] as const
+export const MOBILE_PUSH_PLATFORMS = ['ios', 'android', 'harmonyos'] as const
 export type MobilePushPlatform = (typeof MOBILE_PUSH_PLATFORMS)[number]
 
 export const MOBILE_PUSH_APNS_ENVIRONMENTS = ['sandbox', 'production'] as const

@@ -3,14 +3,17 @@ import { window } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { receiveAttentionWant } from '../attention/AttentionLaunch'
 import { interruptBackgroundDictation } from '../web/DictationForeground'
+import { receivePushNotificationWant } from '../web/PushNotificationLaunch'
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want): void {
     receiveAttentionWant(want)
+    receivePushNotificationWant(want)
   }
 
   onNewWant(want: Want): void {
     receiveAttentionWant(want)
+    receivePushNotificationWant(want)
   }
 
   onBackground(): void {
