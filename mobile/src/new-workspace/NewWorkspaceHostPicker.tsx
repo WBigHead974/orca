@@ -44,7 +44,7 @@ export function NewWorkspaceHostPicker({
     <PickerModal
       title={t('newWorkspace.hostPicker.newWorkspaceOn', 'New workspace on')}
       visible={open && choices.length > (selectOnlyHost ? 1 : 0)}
-      options={hostPickerOptions(choices)}
+      options={hostPickerOptions(t, choices)}
       selected=""
       onSelect={(hostId) => {
         pickedRef.current = true

@@ -190,7 +190,7 @@ export function MobileHomeScreen({
   )
   const openSettings = useCallback(() => router.push('/settings'), [router])
   const openBot = useCallback(
-    (row: HomeBotRow) =>
+    (row: HomeBotRow, paneKey?: string) =>
       // A shared agent opens while its owner's computer is away: its page says so.
       row.kind === 'shared'
         ? router.push(
@@ -203,7 +203,7 @@ export function MobileHomeScreen({
               })
             )
           : row.kind === 'bot'
-            ? openBotHome(row, row.bot)
+            ? openBotHome(row, row.bot, paneKey ? { paneKey } : undefined)
             : router.push(botGroupRouteHref(row.pairedHostId, row.group.id, row.executionHost)),
     [openBotHome, router, t]
   )
@@ -290,6 +290,9 @@ export function MobileHomeScreen({
                     active={id === tab}
                     hosts={data.sortedHosts}
                     connectedHosts={data.connectedHosts}
+                    hostCatalog={data.hostCatalog}
+                    hostCatalogLoaded={data.hostCatalogLoaded}
+                    hostCatalogAuthoritative={data.hostCatalogAuthoritative}
                     hostStates={data.hostStates}
                     accountsByHost={data.accountsByHost}
                     stats={data.stats}
@@ -301,6 +304,9 @@ export function MobileHomeScreen({
                     active={id === tab}
                     hosts={data.sortedHosts}
                     connectedHosts={data.connectedHosts}
+                    hostCatalog={data.hostCatalog}
+                    hostCatalogLoaded={data.hostCatalogLoaded}
+                    hostCatalogAuthoritative={data.hostCatalogAuthoritative}
                     hostStates={data.hostStates}
                     bottomInset={automationsBottomInset}
                     onOpenAutomations={openAutomations}
@@ -346,7 +352,7 @@ export function MobileHomeScreen({
                     actionTargetConnected && actionTargetPath
                       ? mobileConnectionPathLabel(actionTargetPath, t)
                       : null,
-                    hostEndpointLabel(actionTarget.endpoint)
+                    hostEndpointLabel(actionTarget.endpoint, t)
                   ]
                     .filter(Boolean)
                     .join(' · '),

@@ -4,7 +4,12 @@ import { join } from 'node:path'
 /** Signs with a throwaway SSH key, since real-Git tests cannot assume GnuPG. */
 export function configureSshSigning(repoPath: string): void {
   const keyPath = join(repoPath, '.git', 'orca-test-signing-key')
-  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', keyPath], { cwd: repoPath })
+  // Why: ssh-keygen must make the key it later signs with. ssh2's ed25519 keys drop a
+  // leading zero byte of the public key (1 in 256), which ssh-keygen then refuses to load.
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', '', '-f', keyPath], {
+    cwd: repoPath,
+    stdio: 'ignore'
+  })
   const setConfig = (key: string, value: string): void => {
     execFileSync('git', ['config', key, value], { cwd: repoPath, stdio: 'ignore' })
   }

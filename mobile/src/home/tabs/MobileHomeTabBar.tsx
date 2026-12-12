@@ -168,7 +168,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     position: 'absolute',
     top: -spacing.xs,
     left: 20,
-    right: -24,
+    right: -36,
     alignItems: 'flex-start'
   },
   badge: { position: 'relative', top: 0, right: 0 }
