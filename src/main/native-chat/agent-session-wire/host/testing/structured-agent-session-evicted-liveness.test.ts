@@ -102,7 +102,7 @@ async function withLiveDaemonEnv(
     ownership: typeof ProviderRelayOwnership
   }) => Promise<void>
 ): Promise<void> {
-  const { pid: liveDaemonPid, agent: liveDaemon } = liveAgent()
+  const { pid: liveDaemonPid, stop: stopLiveDaemon } = await liveAgent()
   try {
     const startedAtMs = await readProcessStartTimeMs(liveDaemonPid)
     expect(startedAtMs).not.toBeNull()
@@ -131,7 +131,7 @@ async function withLiveDaemonEnv(
       stopTracking()
     }
   } finally {
-    liveDaemon.kill('SIGKILL')
+    await stopLiveDaemon()
   }
 }
 
