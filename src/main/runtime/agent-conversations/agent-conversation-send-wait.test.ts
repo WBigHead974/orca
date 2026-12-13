@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { CHAT, liveTurn, writeTurn } from './agent-conversation-send-wait.test-fixture'
 import { ORCHESTRATION_REPLAY_ONLY_CONTRACT_VERSION } from '../../../shared/orchestration/orchestration-runtime-capabilities'
 import type { AgentJournalTurnLifecycleState } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalTurnOutcome } from '../../../shared/agent-status/lifecycle/agent-turn-outcome'
@@ -40,6 +39,7 @@ import {
 } from '../rpc/server/runtime-rpc-long-poll'
 import { MAX_RUNTIME_RPC_CONNECTIONS } from '../rpc/transports/unix-socket-transport'
 import { MUTATION_RECEIPT_MAX_ROWS } from '../orchestration/db/mutation-receipts/mutation-receipt-capacity'
+import { CHAT, liveTurn, writeTurn } from './agent-conversation-send-wait-turns.test-fixture'
 
 const ADDRESS = `orca_session_id:${CHAT}`
 const h = createOrchestrationRpcHarness()
@@ -59,9 +59,12 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-async function start() {
+async function start(agent: 'codex' | 'claude' = 'codex') {
   directory = mkdtempSync(join(tmpdir(), 'orca-agent-send-'))
-  const current = await createQueuedMessageTestRig({ sessionId: CHAT })
+  const current = await createQueuedMessageTestRig({
+    sessionId: CHAT,
+    ...(agent === 'claude' ? { agent } : {})
+  })
   rig = current
   setStructuredAgentSessionHost(current.host)
   const state = h.setup(false, null, join(directory, 'orchestration.sqlite'))
@@ -139,6 +142,18 @@ async function inputsFor(current: QueuedMessageTestRig, operationId: string): Pr
       (entry) => entry.clientMessageId === operationId || entry.queuedMessageId === operationId
     ).length + cards.filter((card) => card.messageId === operationId).length
   )
+}
+
+// Hold the RPC clock still while the real reader loads a persisted verdict.
+async function readPersistedVerdict(
+  read: () => Promise<AgentWaitResult>
+): Promise<AgentWaitResult> {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  try {
+    return await read()
+  } finally {
+    vi.useRealTimers()
+  }
 }
 
 const REQUEST_A = '0d6f3f0e-6b0d-4b8e-9d4c-3f2a1b0c9d8e'
@@ -318,14 +333,8 @@ it('each kind of end gives its own verdict', async () => {
     await current.settleAccepted(sent.chat.operationId, `turn-${requestId}`)
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, 'running')
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, state, outcome)
-    // The verdict is already persisted. Let the real reader finish with the RPC clock held still.
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    try {
-      const result = await agentWait(requestId)
-      expect(result, JSON.stringify(result)).toMatchObject(verdict)
-    } finally {
-      vi.useRealTimers()
-    }
+    const result = await readPersistedVerdict(() => agentWait(requestId))
+    expect(result, JSON.stringify(result)).toMatchObject(verdict)
   }
 })
 
@@ -367,15 +376,6 @@ it('after a restart the journal still proves the end, and a replaced context fen
 
 it('wait uses the admitted command fingerprint', async () => {
   const { send, agentWait, restart, rig: current } = await start()
-  const waitForFingerprintVerdict = async () => {
-    // Slow SQLite reads should not make this attribution check depend on wall time.
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    try {
-      return await agentWait(REQUEST_A)
-    } finally {
-      vi.useRealTimers()
-    }
-  }
   const sent = receiptOf(await send(REQUEST_A, 'answer this'))
   await eventually(async () =>
     expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
@@ -383,7 +383,7 @@ it('wait uses the admitted command fingerprint', async () => {
   await current.settleAccepted(sent.chat.operationId, 'fingerprint-turn')
   await writeTurn(current, sent.chat.operationId, 'fingerprint-turn', 'completed', 'success')
 
-  const admitted = await waitForFingerprintVerdict()
+  const admitted = await readPersistedVerdict(() => agentWait(REQUEST_A))
   expect(admitted, JSON.stringify(admitted)).toMatchObject({ status: 'done', outcome: 'success' })
 
   // Replace the admission hash with the valid hash of the same text sent using --now.
@@ -405,7 +405,7 @@ it('wait uses the admitted command fingerprint', async () => {
   )
   await restart()
 
-  const rejected = await waitForFingerprintVerdict()
+  const rejected = await readPersistedVerdict(() => agentWait(REQUEST_A))
   expect(rejected, JSON.stringify(rejected)).toMatchObject({
     status: 'unproven',
     reason: 'admission_mismatch'
@@ -464,6 +464,26 @@ it('a lone /compact compacts the chat, or is refused by its command gate; /compa
   const prose = receiptOf(await send(REQUEST_B, '/compact is what I meant'))
   expect(await bodyOf(prose.chat.operationId)).not.toHaveProperty('command')
   expect(current.compact).toHaveBeenCalledTimes(1)
+})
+
+// Claude runs a user's own /new command, so only its dispatch can tell a built-in reset apart.
+it.each([
+  ['codex', '/new', ' /clear'],
+  ['claude', '/clear', '/new']
+] as const)('a bare /clear on a %s chat is refused before admission', async (agent, bare, text) => {
+  const { send, rig: current } = await start(agent)
+  for (const [refused, options] of [
+    ['/CLEAR  \n', {}],
+    [bare, { now: true }]
+  ] as const) {
+    expect(await send(REQUEST_A, refused, options)).toMatchObject({
+      error: { code: 'agent_unavailable', data: { effectsApplied: false } }
+    })
+  }
+  // No receipt was kept, so the same request ID is free for new text.
+  const sent = receiptOf(await send(REQUEST_A, text))
+  const { submissions } = await readTestHostJournal(current.host, CHAT)
+  expect(submissions.map((entry) => entry.clientMessageId)).toEqual([sent.chat.operationId])
 })
 
 it('a pending /compact admitted as text replays as text after a restart', async () => {

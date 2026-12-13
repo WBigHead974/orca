@@ -5,30 +5,27 @@ import { useTroubleshootDiagnostics } from '../../src/diagnostics/use-troublesho
 import { firstParam } from '../../src/navigation/route-param-reader'
 import AboutScreen from '../../src/settings/about-screen'
 import { openExternalLink } from '../adapters/harmony-external-link'
+import { readHarmonyAppVersion } from '../native-bridge'
 import { createHarmonySocket } from '../native-websocket'
 import { useLocalSearchParams, useRouter } from './harmony-router'
 
-declare const ORCA_HARMONY_APP_VERSION: string
-declare const ORCA_HARMONY_APP_BUILD: number
-
-const diagnosticsDevice = {
-  appVersion: ORCA_HARMONY_APP_VERSION,
-  platform: 'HarmonyOS',
-  canSubmit: false
-}
+const platform = 'HarmonyOS'
 
 export function HarmonyAboutScreen() {
   const router = useRouter()
+  const version = readHarmonyAppVersion()
   return (
     <AboutScreen
       onBack={router.back}
       openExternal={openExternalLink}
-      versionLabel={`v${ORCA_HARMONY_APP_VERSION} (${ORCA_HARMONY_APP_BUILD})`}
+      versionLabel={version ? `v${version.versionName} (${version.versionCode})` : ''}
     />
   )
 }
 
 export function HarmonyConnectionLogScreen() {
+  const appVersion = readHarmonyAppVersion()?.versionName ?? 'unknown'
+  const diagnosticsDevice = { appVersion, platform, canSubmit: false }
   return <NativeConnectionLogRoute diagnosticsDevice={diagnosticsDevice} />
 }
 
@@ -38,7 +35,7 @@ export function HarmonyTroubleshootScreen() {
     useTroubleshootDiagnostics({
       checkInternet: false,
       createSocket: createHarmonySocket,
-      platform: diagnosticsDevice.platform
+      platform
     })
   return (
     <TroubleshootView

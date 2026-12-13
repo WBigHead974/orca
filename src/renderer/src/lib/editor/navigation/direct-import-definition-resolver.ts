@@ -1,6 +1,10 @@
 import { resolveThroughBarrelReexports } from './barrel-reexport-resolver'
 import { joinWorktreePath, resolveFirstExistingCandidatePaths } from './import-candidate-paths'
-import { findLocalSymbolImport, resolveImportTargetPath } from './import-path-resolver'
+import {
+  findLocalSymbolImport,
+  resolveImportTargetPath,
+  type LocalSymbolImport
+} from './import-path-resolver'
 import {
   resolveGrammarForFile,
   type LanguageFamilyId,
@@ -15,7 +19,8 @@ import { resolvePackageSiblingDefinitions } from './package-sibling-resolver'
 import {
   findCppLocalSymbolCandidates,
   findJavaLocalSymbolImport,
-  findPythonAbsoluteSymbolImport
+  findPythonAbsoluteSymbolImport,
+  stripPythonTripleQuotedStrings
 } from './polyglot-import-resolvers'
 import type { DefinitionSearchHost, SymbolDefinitionTarget } from './symbol-definition-resolver'
 import { MAX_PARSE_BYTES, type SymbolDefinitionSite } from './tree-sitter-runtime'
@@ -26,6 +31,10 @@ export type ResolveDirectImportParams = {
   sourceText: string
   symbolName: string
   family: LanguageFamilyId
+  /** Real import statements from the syntax tree; null falls back to scanning `sourceText`. */
+  importStatementsText: string | null
+  passive?: boolean
+  reexportAtCursor: LocalSymbolImport | null
   cacheScopeKey: string
   signal?: AbortSignal
   host: DefinitionSearchHost
@@ -33,10 +42,6 @@ export type ResolveDirectImportParams = {
     grammarId: TreeSitterGrammarId,
     sourceText: string,
     symbolName: string
-  ) => Promise<SymbolDefinitionSite[]>
-  findDefault: (
-    grammarId: TreeSitterGrammarId,
-    sourceText: string
   ) => Promise<SymbolDefinitionSite[]>
 }
 
@@ -52,11 +57,16 @@ export async function resolveDirectImportDefinitions(
     sourceText,
     symbolName,
     family,
+    importStatementsText,
+    reexportAtCursor,
     cacheScopeKey,
     signal,
     host
   } = params
   const allowAliasImports = family === 'ecmascript'
+  const importText =
+    importStatementsText ??
+    (family === 'python' ? stripPythonTripleQuotedStrings(sourceText) : sourceText)
 
   const resolveSpecifierFrom = (fromRel: string, specifier: string) =>
     resolveImportTargetPath(
@@ -71,9 +81,9 @@ export async function resolveDirectImportDefinitions(
     )
 
   // 1. ECMAScript / Python / C++ explicit local import (+ multi-hop barrel re-exports for JS/TS).
-  const localImport = findLocalSymbolImport(sourceText, symbolName, family, {
-    allowNonRelative: allowAliasImports
-  })
+  const localImport =
+    reexportAtCursor ??
+    findLocalSymbolImport(importText, symbolName, family, { allowNonRelative: allowAliasImports })
   if (localImport) {
     const resolvedImport = await resolveSpecifierFrom(relativePath, localImport.specifier)
     if (signal?.aborted) {
@@ -86,29 +96,32 @@ export async function resolveDirectImportDefinitions(
         return []
       }
       if (fileData && !fileData.isBinary && fileData.content.length <= MAX_PARSE_BYTES) {
-        const sites = localImport.isDefault
-          ? await params.findDefault(targetGrammar.id, fileData.content)
-          : await params.findDefs(targetGrammar.id, fileData.content, localImport.importedName)
-        if (signal?.aborted) {
-          return []
-        }
-        if (sites.length > 0) {
-          return sites.map((site) => ({ ...resolvedImport, ...site }))
-        }
-        if (family === 'ecmascript') {
-          const barrelHits = await resolveThroughBarrelReexports({
+        if (family === 'ecmascript' && targetGrammar.family === 'ecmascript') {
+          const moduleHits = await resolveThroughBarrelReexports({
+            maxReads: params.passive ? 2 : undefined,
             startFilePath: resolvedImport.filePath,
             startRelativePath: resolvedImport.relativePath,
             startContent: fileData.content,
+            startGrammar: targetGrammar.id,
             symbolName: localImport.isDefault ? 'default' : localImport.importedName,
             resolveSpecifier: resolveSpecifierFrom,
             readFile: host.readFile,
-            findDefinitions: params.findDefs,
-            findDefaultExport: params.findDefault,
             signal
           })
-          if (barrelHits.length > 0) {
-            return barrelHits
+          if (signal?.aborted || moduleHits.length > 0) {
+            return moduleHits
+          }
+        } else if (!localImport.isDefault) {
+          const sites = await params.findDefs(
+            targetGrammar.id,
+            fileData.content,
+            localImport.importedName
+          )
+          if (signal?.aborted) {
+            return []
+          }
+          if (sites.length > 0) {
+            return sites.map((site) => ({ ...resolvedImport, ...site }))
           }
         }
       }
@@ -121,6 +134,7 @@ export async function resolveDirectImportDefinitions(
     worktreePath,
     relativePath,
     sourceText,
+    importText,
     symbolName,
     host.readFile,
     cacheScopeKey
@@ -139,6 +153,7 @@ export async function resolveDirectImportDefinitions(
   if (family === 'go' || family === 'java') {
     const siblingHits = await resolvePackageSiblingDefinitions({
       family,
+      passive: params.passive,
       worktreePath,
       relativePath,
       sourceText,
@@ -153,7 +168,7 @@ export async function resolveDirectImportDefinitions(
     }
   }
 
-  if (langImport?.isWildcard) {
+  if (!params.passive && langImport?.isWildcard) {
     return resolveLanguageImportCandidates(langImport, params)
   }
 
@@ -165,6 +180,7 @@ async function findLanguageImportMatch(
   worktreePath: string,
   relativePath: string,
   sourceText: string,
+  importText: string,
   symbolName: string,
   readFile: DefinitionSearchHost['readFile'],
   cacheScopeKey: string
@@ -183,7 +199,7 @@ async function findLanguageImportMatch(
     )
   }
   if (family === 'python') {
-    return findPythonAbsoluteSymbolImport(sourceText, symbolName)
+    return findPythonAbsoluteSymbolImport(importText, symbolName)
   }
   if (family === 'java') {
     return findJavaLocalSymbolImport(sourceText, relativePath, symbolName)
@@ -209,9 +225,10 @@ async function resolveLanguageImportCandidates(
       return []
     }
     const limit = Math.min(flags.length, langImport.candidates.length)
+    const maxReads = params.passive ? 1 : MAX_MULTI_CANDIDATE_FILES
     let checked = 0
     let pythonModuleFallback: SymbolDefinitionTarget | null = null
-    for (let i = 0; i < limit && checked < MAX_MULTI_CANDIDATE_FILES; i += 1) {
+    for (let i = 0; i < limit && checked < maxReads; i += 1) {
       if (signal?.aborted) {
         return []
       }

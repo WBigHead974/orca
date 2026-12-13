@@ -1,4 +1,4 @@
-import { common } from '@kit.AbilityKit'
+import { bundleManager, common } from '@kit.AbilityKit'
 import { url } from '@kit.ArkTS'
 import { webview } from '@kit.ArkWeb'
 import { pasteboard } from '@kit.BasicServicesKit'
@@ -35,6 +35,11 @@ interface NativeResult {
   operation: NativeOperation
   value?: string
   ok: boolean
+}
+
+interface AppVersion {
+  versionName: string
+  versionCode: number
 }
 
 export class HarmonyWebBridge {
@@ -181,6 +186,17 @@ export class HarmonyWebBridge {
 
   getWindowInsets(): string {
     return this.active ? JSON.stringify(this.shellWindow.readInsets()) : ''
+  }
+
+  getAppVersion(): string {
+    if (!this.active) {
+      return ''
+    }
+    const bundle = bundleManager.getBundleInfoForSelfSync(
+      bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT
+    )
+    const version: AppVersion = { versionName: bundle.versionName, versionCode: bundle.versionCode }
+    return JSON.stringify(version)
   }
 
   setSystemBarStyle(scheme: string): void {

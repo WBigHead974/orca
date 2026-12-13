@@ -16,7 +16,7 @@ pnpm -C mobile install --frozen-lockfile
 pnpm build:harmony-web
 ```
 
-Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the `entry` module. Set up signing for your HarmonyOS NEXT device, then build the HAP or use **Run** to install it. Run `pnpm build:harmony-web` after changing the shared mobile screens or the HarmonyOS shell. The generated web files and app icon are excluded from Git.
+Open `mobile/harmony` in DevEco Studio, sync the Hvigor project, and select the `entry` module. Set up signing for your HarmonyOS NEXT device, then build the HAP or use **Run** to install it. Run `pnpm build:harmony-web` before packaging a HAP to refresh the generated web files and app icon, which are excluded from Git. Set the package version in `AppScope/app.json5`. About reads the installed package version from HarmonyOS.
 
 ## Pair with Orca
 

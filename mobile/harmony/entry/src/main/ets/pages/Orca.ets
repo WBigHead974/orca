@@ -68,7 +68,7 @@ struct Orca {
           methodList: ['socketOpen', 'socketSend', 'socketClose', 'copyText', 'openLink', 'scanPairing',
             'loadHostToken', 'saveHostToken',
             'deleteHostToken', 'readLegacyPairingCredential', 'deleteLegacyPairingCredential',
-            'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic',
+            'getAppVersion', 'getWindowInsets', 'setSystemBarStyle', 'readText', 'triggerHaptic',
             'loadDeviceStoreKey', 'saveDeviceStoreKey',
             'loadRelaySecret', 'saveRelaySecret', 'deleteRelaySecret', 'resolveRelayDirector',
             'hasAttentionWidgets', 'syncAttentionWidget', 'takeAttentionLaunch',

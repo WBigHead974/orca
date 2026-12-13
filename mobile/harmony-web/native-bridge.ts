@@ -47,6 +47,8 @@ export type HarmonyWindowInsets = {
   keyboardHeight: number
 }
 
+type HarmonyAppVersion = { versionName: string; versionCode: number }
+
 export type HarmonyHapticKind =
   | 'selection'
   | 'light'
@@ -88,6 +90,7 @@ export type HarmonyNative = {
   getPushToken(id: number): void
   takePushNotificationLaunch(id: number): void
   triggerHaptic(kind: HarmonyHapticKind): void
+  getAppVersion(): string
   getWindowInsets(): string
   setSystemBarStyle(scheme: 'light' | 'dark'): void
 }
@@ -108,4 +111,24 @@ export function harmonyNative(): HarmonyNative {
     throw new Error('HarmonyOS native bridge is unavailable')
   }
   return window.OrcaHarmonyNative
+}
+
+export function readHarmonyAppVersion(): HarmonyAppVersion | undefined {
+  try {
+    const raw = window.OrcaHarmonyNative?.getAppVersion?.()
+    if (raw) {
+      const version: Partial<HarmonyAppVersion> | null = JSON.parse(raw)
+      if (
+        version &&
+        typeof version.versionName === 'string' &&
+        typeof version.versionCode === 'number' &&
+        Number.isInteger(version.versionCode)
+      ) {
+        return { versionName: version.versionName, versionCode: version.versionCode }
+      }
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
 }
