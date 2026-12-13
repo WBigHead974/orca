@@ -43,6 +43,7 @@ import {
   downloadHostOrcaUpdate,
   prepareHostOrcaUpdateSheet,
   readHostOrcaUpdate,
+  recheckHostOrcaUpdate,
   restartHostOrcaUpdate,
   settleHostOrcaUpdate
 } from './host-orca-update'
@@ -229,6 +230,7 @@ function HostUpdateRows(props: HostUpdatesSectionProps & { gates: HostStatusGate
       online={online}
       onClose={closeSheet}
       onDownload={() => void downloadHostOrcaUpdate(connections, hostId, props.hostName)}
+      onRecheck={() => void recheckHostOrcaUpdate(connections, hostId, props.hostName)}
       onRestart={() => void restartHostOrcaUpdate(connections, hostId)}
     />
   )
