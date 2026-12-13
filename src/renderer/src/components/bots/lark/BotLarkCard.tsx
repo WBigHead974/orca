@@ -12,6 +12,7 @@ import { larkMembersOf, type Bot, type BotLarkApp } from '../../../../../shared/
 import { CONNECTOR_CLIENT_LIMITS } from '../../../../../shared/connectors/connector-cloud-contract'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { AttentionDot } from '../AttentionDot'
+import { copyConnectorDiagnostics } from '../bot-connector-diagnostics-copy'
 import { BotConnectorSection } from '../bot-connector-people'
 import type { BotConnectorTitle } from '../bot-connector-titles'
 import { BotConnectorRow } from '../BotConnectorRow'
@@ -22,7 +23,7 @@ import type { BotWhoCanAskService } from '../BotWhoCanAskList'
 import { useBotComputerLabel } from '../use-bot-host-label'
 import { CopyFieldRow } from './BotLarkSetupSteps'
 import { larkCardFace } from './bot-lark-card-face'
-import { formatLarkPairingCommand, larkAppSettingsUrl } from './lark-setup-step'
+import { formatLarkPairingCommand, larkAppDisplayName, larkAppSettingsUrl } from './lark-setup-step'
 
 const LARK = { id: 'lark', Icon: LarkIcon } as const
 
@@ -60,8 +61,7 @@ export function BotLarkCard({
     app.region === 'feishu'
       ? t('bots.lark.service.feishu', 'Feishu')
       : t('bots.lark.service.lark', 'Lark')
-  const place = face.live?.tenantName || app.tenantName || app.botName || service
-  const appName = face.live?.botName || app.botName || bot.name
+  const place = face.live?.tenantName || app.tenantName || service
 
   const people = useMemo((): BotWhoCanAskService => {
     const ownerId = face.live?.ownerOpenId ?? app.ownerOpenId ?? null
@@ -146,25 +146,22 @@ export function BotLarkCard({
       }
     })
 
-  const exportDiagnostics = async (): Promise<void> => {
-    const res = await botLarkCalls(bot.hostId).exportDiagnostics({ appId: app.appId })
-    if (!res.ok) {
-      toast.error(
-        t('bots.lark.connection.diagnosticsFailed', 'Could not export {{service}} diagnostics.', {
-          service
-        })
-      )
-      return
-    }
-    try {
-      await navigator.clipboard.writeText(res.value.json)
-      toast.success(t('bots.lark.connection.diagnosticsCopied', 'Diagnostics copied to clipboard'))
-    } catch {
-      toast.error(
-        t('bots.lark.connection.diagnosticsCopyFailed', 'Could not copy diagnostics to clipboard')
-      )
-    }
-  }
+  const exportDiagnostics = (): Promise<boolean> =>
+    copyConnectorDiagnostics(
+      () => botLarkCalls(bot.hostId).exportDiagnostics({ appId: app.appId }),
+      {
+        exportFailed: t(
+          'bots.lark.connection.diagnosticsFailed',
+          'Could not export {{service}} diagnostics.',
+          { service }
+        ),
+        copied: t('bots.lark.connection.diagnosticsCopied', 'Diagnostics copied to clipboard'),
+        copyFailed: t(
+          'bots.lark.connection.diagnosticsCopyFailed',
+          'Could not copy diagnostics to clipboard'
+        )
+      }
+    )
 
   const remove = async (): Promise<void> => {
     const ok = await confirm({
@@ -200,6 +197,7 @@ export function BotLarkCard({
     }
   }
 
+  const appName = larkAppDisplayName(app.botName, bot.name, face.live?.botName)
   const howToAsk = t(
     'bots.lark.connection.howToAsk',
     'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group to start a thread. Reply inside the thread to continue.',
