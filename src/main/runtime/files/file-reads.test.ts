@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -16,13 +16,12 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true })
 })
 
-it.skipIf(process.platform === 'win32')('rejects a FIFO without waiting for a writer', async () => {
+async function createProjectReads(): Promise<{ reads: RuntimeFileReads; root: string }> {
   invalidateAuthorizedRootsCache()
   base = await realpath(await mkdtemp(join(tmpdir(), 'orca-runtime-fifo-')))
   const root = join(base, 'project')
   await mkdir(root)
   installFakeAppEnvironment({ getPath: (name) => join(base, name) })
-  execFileSync('mkfifo', [join(root, 'events.log')])
   const store = partialRuntimeStore({
     getSettings: () => ({ floatingTerminalCwd: root, floatingTerminalTrustedCwds: [root] })
   })
@@ -34,9 +33,29 @@ it.skipIf(process.platform === 'win32')('rejects a FIFO without waiting for a wr
       executionHostId: LOCAL_EXECUTION_HOST_ID
     })
   })
+  return { reads, root }
+}
+
+it.skipIf(process.platform === 'win32')('rejects a FIFO without waiting for a writer', async () => {
+  const { reads, root } = await createProjectReads()
+  execFileSync('mkfifo', [join(root, 'events.log')])
 
   await expect(reads.readMobileFile('id:wt', 'events.log')).rejects.toThrow('Not a regular file')
   await expect(reads.readFileExplorerPreview('id:wt', 'events.log')).rejects.toThrow(
     'Expected a regular file'
   )
+})
+
+it('returns whole UTF-8 characters when the preview and its lookahead cut a character', async () => {
+  const { reads, root } = await createProjectReads()
+  const prefix = `${'a'.repeat(524_284)}中`
+  await writeFile(join(root, 'notes.txt'), `${prefix}文`)
+
+  await expect(reads.readMobileFile('id:wt', 'notes.txt')).resolves.toEqual({
+    worktree: 'wt',
+    relativePath: 'notes.txt',
+    content: prefix,
+    truncated: true,
+    byteLength: 524_289
+  })
 })

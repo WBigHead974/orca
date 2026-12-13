@@ -1,4 +1,5 @@
 import { extname } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import type { RuntimeFileCommandHost } from './file-command-host'
 import type {
@@ -8,7 +9,6 @@ import type {
 } from '../../../shared/file-content/runtime-file-read'
 import { isMobileBinaryPath, isSafeMobileRelativePath } from './mobile-file-kind'
 import { joinWorktreeRelativePath } from './paths/runtime-relative-paths'
-import { truncateMobileFilePreview } from '../terminal/artifacts/artifact-integrity'
 import {
   requireLocalRuntimeFileRoute,
   requireRuntimeFileProvider,
@@ -73,15 +73,26 @@ export class RuntimeFileReads {
     }
 
     const filePath = joinWorktreeRelativePath(worktree.path, relativePath)
-    const content = await readLocalMobileFile(filePath, store)
-    const truncated = truncateMobileFilePreview(content)
+    const { bytes } = await readLocalRuntimeFilePrefix(
+      filePath,
+      store,
+      MOBILE_FILE_READ_MAX_BYTES + 1
+    )
+    if (isBinaryBuffer(bytes)) {
+      throw new Error('binary_file')
+    }
+    const truncated = bytes.length > MOBILE_FILE_READ_MAX_BYTES
+    // Leave any incomplete UTF-8 sequence at the preview boundary undecoded.
+    const content = truncated
+      ? new StringDecoder('utf8').write(bytes.subarray(0, MOBILE_FILE_READ_MAX_BYTES))
+      : bytes.toString('utf8')
 
     return {
       worktree: worktree.id,
       relativePath,
-      content: truncated.content,
-      truncated: truncated.truncated,
-      byteLength: truncated.byteLength
+      content,
+      truncated,
+      byteLength: bytes.length
     }
   }
 
@@ -267,20 +278,6 @@ async function readPreviewBytes(filePath: string, maxBytes: number): Promise<Buf
     }
     throw error
   }
-}
-
-async function readLocalMobileFile(filePath: string, store: RuntimeStore): Promise<string> {
-  // Bound preview reads so large files cannot block the WebSocket.
-  const { bytes } = await readLocalRuntimeFilePrefix(
-    filePath,
-    store,
-    MOBILE_FILE_READ_MAX_BYTES + 1
-  )
-  // An extension the list does not know can still be binary; as text, a save would corrupt it.
-  if (isBinaryBuffer(bytes)) {
-    throw new Error('binary_file')
-  }
-  return bytes.toString('utf8')
 }
 
 export async function readLocalRuntimeFilePrefix(
