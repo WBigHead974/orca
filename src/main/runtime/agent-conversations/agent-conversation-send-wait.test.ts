@@ -144,6 +144,18 @@ async function inputsFor(current: QueuedMessageTestRig, operationId: string): Pr
   )
 }
 
+// Hold the RPC clock still while the real reader loads a persisted verdict.
+async function readPersistedVerdict(
+  read: () => Promise<AgentWaitResult>
+): Promise<AgentWaitResult> {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  try {
+    return await read()
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
 const REQUEST_A = '0d6f3f0e-6b0d-4b8e-9d4c-3f2a1b0c9d8e'
 const REQUEST_B = '1e7a4a1f-7c1e-4c9f-8e5d-4a3b2c1d0e9f'
 const REQUEST_C = '2f8b5b20-8d2f-4da0-9f6e-5b4c3d2e1fa0'
@@ -321,14 +333,8 @@ it('each kind of end gives its own verdict', async () => {
     await current.settleAccepted(sent.chat.operationId, `turn-${requestId}`)
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, 'running')
     await writeTurn(current, sent.chat.operationId, `turn-${requestId}`, state, outcome)
-    // The verdict is already persisted. Let the real reader finish with the RPC clock held still.
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    try {
-      const result = await agentWait(requestId)
-      expect(result, JSON.stringify(result)).toMatchObject(verdict)
-    } finally {
-      vi.useRealTimers()
-    }
+    const result = await readPersistedVerdict(() => agentWait(requestId))
+    expect(result, JSON.stringify(result)).toMatchObject(verdict)
   }
 })
 
@@ -370,15 +376,6 @@ it('after a restart the journal still proves the end, and a replaced context fen
 
 it('wait uses the admitted command fingerprint', async () => {
   const { send, agentWait, restart, rig: current } = await start()
-  const waitForFingerprintVerdict = async () => {
-    // Slow SQLite reads should not make this attribution check depend on wall time.
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    try {
-      return await agentWait(REQUEST_A)
-    } finally {
-      vi.useRealTimers()
-    }
-  }
   const sent = receiptOf(await send(REQUEST_A, 'answer this'))
   await eventually(async () =>
     expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
@@ -386,7 +383,7 @@ it('wait uses the admitted command fingerprint', async () => {
   await current.settleAccepted(sent.chat.operationId, 'fingerprint-turn')
   await writeTurn(current, sent.chat.operationId, 'fingerprint-turn', 'completed', 'success')
 
-  const admitted = await waitForFingerprintVerdict()
+  const admitted = await readPersistedVerdict(() => agentWait(REQUEST_A))
   expect(admitted, JSON.stringify(admitted)).toMatchObject({ status: 'done', outcome: 'success' })
 
   // Replace the admission hash with the valid hash of the same text sent using --now.
@@ -408,7 +405,7 @@ it('wait uses the admitted command fingerprint', async () => {
   )
   await restart()
 
-  const rejected = await waitForFingerprintVerdict()
+  const rejected = await readPersistedVerdict(() => agentWait(REQUEST_A))
   expect(rejected, JSON.stringify(rejected)).toMatchObject({
     status: 'unproven',
     reason: 'admission_mismatch'
@@ -456,7 +453,8 @@ it('a lone /compact compacts the chat, or is refused by its command gate; /compa
   await eventually(() => expect(current.compact).toHaveBeenCalledTimes(1))
   current.finishCompact()
   await current.host.flushStreamedEvents(CHAT)
-  expect(await agentWait(REQUEST_A)).toMatchObject({ status: 'done', outcome: 'success' })
+  const compacted = await readPersistedVerdict(() => agentWait(REQUEST_A))
+  expect(compacted, JSON.stringify(compacted)).toMatchObject({ status: 'done', outcome: 'success' })
 
   // Background tasks and no turn: the composer's gate refuses it, rather than a bare /compact row.
   const { clientDelivery } = current.host.collaboratorsForTests()
