@@ -453,7 +453,8 @@ it('a lone /compact compacts the chat, or is refused by its command gate; /compa
   await eventually(() => expect(current.compact).toHaveBeenCalledTimes(1))
   current.finishCompact()
   await current.host.flushStreamedEvents(CHAT)
-  expect(await agentWait(REQUEST_A)).toMatchObject({ status: 'done', outcome: 'success' })
+  const compacted = await readPersistedVerdict(() => agentWait(REQUEST_A))
+  expect(compacted, JSON.stringify(compacted)).toMatchObject({ status: 'done', outcome: 'success' })
 
   // Background tasks and no turn: the composer's gate refuses it, rather than a bare /compact row.
   const { clientDelivery } = current.host.collaboratorsForTests()
