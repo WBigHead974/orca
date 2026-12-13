@@ -136,9 +136,9 @@ async function openAntigravityChat(configure: (agent: AcpScriptedAgent, index: n
     agents.forEach((scripted) => scripted.close())
   })
   const request = async (target: AcpScriptedAgent, method: string, index = 0) => {
-    const frames = () => target.frames.filter((frame) => frame.method === method)
-    await vi.waitFor(() => expect(frames(), JSON.stringify(target.frames)).toHaveLength(index + 1))
-    return frames()[index]!
+    const frames = await target.waitForFrame(method, index)
+    expect(frames, JSON.stringify(target.frames)).toHaveLength(index + 1)
+    return frames[index]!
   }
   const send = (text: string, model: string, effort?: string) =>
     rig.send(text, undefined, {

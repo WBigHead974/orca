@@ -10,7 +10,6 @@ import {
 import type { ProviderRelayRunRecord } from '../../../provider-relay/app-provider-relays'
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
 import { StructuredAgentSessionKeptOpens } from './structured-agent-session-kept-open-reconciler'
-import { readProcessStartTimeMs } from '../../../runtime/agent-session/ownership/agent-session-process-identity-probe'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -78,20 +77,18 @@ it('keeps one retry timer for every waiting chat on every unreachable start, and
 it.skipIf(process.platform === 'win32')(
   'wakes on one shared 5 min cadence however many starts wait and whenever each began',
   async () => {
-    const realStartMs = await readProcessStartTimeMs(process.pid)
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     // A fixed epoch, so the shared cadence's grid falls the same way on every run.
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
     vi.resetModules()
     const probes = await import('../../../provider-relay/provider-relay-exit-probes')
-    const proveExit = vi.spyOn(probes, 'provenGone')
-    const advance = async (ms: number) => {
-      const settled = proveExit.mock.results.length
-      await vi.advanceTimersByTimeAsync(ms)
-      // Real process probes can still be in flight when the fake clock reaches this time.
-      await Promise.all(proveExit.mock.results.slice(settled).map(({ value }) => value))
-      await vi.advanceTimersByTimeAsync(0)
-    }
+    vi.spyOn(probes, 'processesProvenGone').mockImplementation(
+      async (_record, _asker, placement) => {
+        if (placement.daemon.instance === 'start-0') {
+          await new Promise<void>((resolve) => setTimeout(resolve, 5_001))
+        }
+        return 'unproven'
+      }
+    )
     const relays = await import('../../../provider-relay/app-provider-relays')
     const inventory = await import('../../../provider-relay/provider-relay-launch-inventory')
     const { StructuredAgentSessionKeptOpens: KeptOpens } =
@@ -130,8 +127,8 @@ it.skipIf(process.platform === 'win32')(
           fence: 1,
           kind: 'relayed',
           relayId: `relay-${i}`,
-          daemon: { instance: `start-${i}`, pid: process.pid, startedAtMs: realStartMs ?? 1 },
-          agent: { hostId: 'host', pid: process.pid, processStartTimeMs: 1, spawnToken: `t-${i}` }
+          daemon: { instance: `start-${i}`, pid: 100 + i, startedAtMs: 1 },
+          agent: { hostId: 'host', pid: 1_000 + i, processStartTimeMs: 1, spawnToken: `t-${i}` }
         }
       })
       const open = { child: null, journal: { cursor: () => ({ sequence: 0 }) } }
@@ -145,13 +142,13 @@ it.skipIf(process.platform === 'win32')(
       keptOpens.adopted(sessionId, sessions.get(sessionId)!)
       // Each start begins waiting 37 s after the last, so their backoffs never line up on their own.
       for (let s = 0; s < 37; s += 1) {
-        await advance(1_000)
+        await vi.advanceTimersByTimeAsync(1_000)
       }
     }
     asks.length = 0
     const hourFrom = Date.now() + 60 * 60_000
     for (let s = 0; s < 2 * 60 * 60; s += 5) {
-      await advance(5_000)
+      await vi.advanceTimersByTimeAsync(5_000)
     }
     const inLastHour = asks.filter(({ at }) => at >= hourFrom)
     const lastHour = new Set(inLastHour.map(({ at }) => at))

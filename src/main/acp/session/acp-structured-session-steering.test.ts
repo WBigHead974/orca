@@ -132,13 +132,10 @@ async function openChat(
     await rig.dispose()
     agentsList.forEach((scripted) => scripted.close())
   })
-  const request = async (method: string, index = 0, target = agent, timeout?: number) => {
-    const frames = () => target.frames.filter((frame) => frame.method === method)
-    await vi.waitFor(
-      () => expect(frames(), JSON.stringify(target.frames)).toHaveLength(index + 1),
-      timeout ? { timeout } : undefined
-    )
-    return frames()[index]!
+  const request = async (method: string, index = 0, target = agent) => {
+    const frames = await target.waitForFrame(method, index)
+    expect(frames, JSON.stringify(target.frames)).toHaveLength(index + 1)
+    return frames[index]!
   }
   const send = rig.send('Keep working.')
   expect(await send.result).toMatchObject({ ok: true })
@@ -801,7 +798,8 @@ describe('OMP human steering', () => {
     // No cancel before the grace expires; once it does, OMP answers session/cancel with cancelled.
     await tick()
     expect(chat.methods()).toEqual([PROMPT, EXTENSION])
-    await chat.request(CANCEL, 0, chat.agent, 3_000)
+    const cancels = () => chat.agent.frames.filter(({ method }) => method === CANCEL)
+    await vi.waitFor(() => expect(cancels()).toHaveLength(1), { timeout: 3_000 })
     await chat.finish('cancelled', OMP_TURN1_USAGE)
     await finishSecondPrompt(chat, draft, text, 'OK2')
     expect(chat.methods()).toEqual([PROMPT, EXTENSION, CANCEL, PROMPT])

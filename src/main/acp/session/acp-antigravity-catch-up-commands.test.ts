@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 import { createQueuedMessageTestRig } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import { eventually } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -54,6 +54,7 @@ function promptText(frame: FakeFrame): string {
 it('keeps slash commands in Antigravity catch-up history from running on the next turn', async () => {
   const spec = { ...acpLaunchSpecFor('antigravity')!, resumePreference: 'resume' as const }
   const agents: AcpScriptedAgent[] = []
+  let nextPrompt = Promise.withResolvers<FakeFrame>()
   let host: StructuredAgentSessionHost | undefined
   const launch = async (input?: {
     identity?: { providerHandle?: { nativeId: string } | null }
@@ -102,6 +103,7 @@ it('keeps slash commands in Antigravity catch-up history from running on the nex
         agent.fail(req, -32602, 'Invalid params', `Session not found: ${LOST_SESSION}`)
       )
       agent.on('session/close', (req) => agent.reply(req, {}))
+      agent.on('session/prompt', (frame) => nextPrompt.resolve(frame))
       agents.push(agent)
       return new FakeAcpChild(input, options, agent)
     },
@@ -131,12 +133,13 @@ it('keeps slash commands in Antigravity catch-up history from running on the nex
     agents.flatMap((agent) => agent.frames.filter(({ method }) => method === 'session/prompt'))
   const send = async (text: string): Promise<string> => {
     const before = prompts().length
+    nextPrompt = Promise.withResolvers<FakeFrame>()
     const sent = rig.send(text, undefined, {
       fence: rig.store.getRecord(HOST_TEST_SESSION)!.lease.runtimeFence
     })
     expect(await sent.result).toMatchObject({ ok: true })
-    await vi.waitFor(() => expect(prompts()).toHaveLength(before + 1))
-    const frame = prompts()[before]!
+    const frame = await nextPrompt.promise
+    expect(prompts()).toHaveLength(before + 1)
     agents.at(-1)!.reply(frame, { stopReason: 'end_turn' })
     await eventually(async () => {
       const history = await rig.host.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })

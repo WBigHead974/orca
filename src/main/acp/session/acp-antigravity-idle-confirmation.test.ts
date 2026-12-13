@@ -105,9 +105,9 @@ async function openAntigravityChat() {
   })
 
   const request = async (method: string, index = 0) => {
-    const frames = () => agent.frames.filter((frame) => frame.method === method)
-    await vi.waitFor(() => expect(frames(), JSON.stringify(agent.frames)).toHaveLength(index + 1))
-    return frames()[index]!
+    const frames = await agent.waitForFrame(method, index)
+    expect(frames, JSON.stringify(agent.frames)).toHaveLength(index + 1)
+    return frames[index]!
   }
 
   const send = rig.send('Keep working.')
