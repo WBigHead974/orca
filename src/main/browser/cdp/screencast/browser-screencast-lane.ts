@@ -19,6 +19,8 @@ import type {
   BrowserScreencastViewport
 } from './browser-screencast-stream-types'
 
+const FIRST_FRAME_RECOVERY_COMMAND_TIMEOUT_MS = 1_500
+
 type BrowserScreencastLaneDeps = {
   webContents: WebContents
   dbg: Debugger
@@ -44,6 +46,7 @@ export type BrowserScreencastLaneController = {
   handle: BrowserScreencastLane
   cdpSessionId: string | undefined
   start: () => Promise<void>
+  recoverFirstFrame: (shouldRecover: () => boolean, canRestart: () => boolean) => void
   handleFrame: (params: unknown) => void
   scheduleNavigationFrameCapture: () => void
   /** Sends a frame captured from now on, tagged with the mark. Resolves true once emitted. */
@@ -51,7 +54,6 @@ export type BrowserScreencastLaneController = {
   /** The viewport changed: drop frames of the old layout and send the new one. */
   reemulate: () => Promise<void>
   setViewport: (viewport: BrowserScreencastViewport) => void
-  getSeq: () => number
   isStopped: () => boolean
   /** The stream closed: its CDP sessions are gone, so only local state is cleared. */
   close: () => void
@@ -66,21 +68,39 @@ export function createBrowserScreencastLane(
   const stopRequested = new AbortController()
   const isClosed = (): boolean => closed || deps.isStreamClosed()
   const isStopping = (): boolean => stopping || deps.isStreamStopping()
-  const sendCommand = (method: string, params: Record<string, unknown> = {}): Promise<unknown> =>
-    runDebuggerCommandWithTimeout(method, () =>
-      cdpSessionId === undefined
-        ? dbg.sendCommand(method, params)
-        : dbg.sendCommand(method, params, cdpSessionId)
+  const sendCommand = (
+    method: string,
+    params: Record<string, unknown> = {},
+    timeoutMs?: number
+  ): Promise<unknown> =>
+    runDebuggerCommandWithTimeout(
+      method,
+      () =>
+        cdpSessionId === undefined
+          ? dbg.sendCommand(method, params)
+          : dbg.sendCommand(method, params, cdpSessionId),
+      timeoutMs
     )
 
-  const startScreencast = (): Promise<unknown> =>
-    sendCommand('Page.startScreencast', {
-      format: options.format,
-      quality: options.quality,
-      maxWidth: options.maxWidth,
-      maxHeight: options.maxHeight,
-      everyNthFrame: options.everyNthFrame
-    })
+  // Capture may stall the stream queue, so serialize CDP start/stop independently of snapshots.
+  let pendingScreencastChange = Promise.resolve()
+  const changeScreencast = (change: () => Promise<void>): Promise<void> => {
+    const next = pendingScreencastChange.then(change)
+    pendingScreencastChange = next.catch(() => {})
+    return next
+  }
+  const startScreencast = (timeoutMs?: number): Promise<unknown> =>
+    sendCommand(
+      'Page.startScreencast',
+      {
+        format: options.format,
+        quality: options.quality,
+        maxWidth: options.maxWidth,
+        maxHeight: options.maxHeight,
+        everyNthFrame: options.everyNthFrame
+      },
+      timeoutMs
+    )
 
   const framePacer = createBrowserScreencastFramePacer({
     sendCommand,
@@ -103,11 +123,13 @@ export function createBrowserScreencastLane(
     runExclusive: deps.runExclusiveCapture
   })
   const restartScreencast = (): Promise<void> =>
-    enqueue(async () => {
-      if (!isClosed() && !isStopping()) {
-        await startScreencast()
-      }
-    })
+    enqueue(() =>
+      changeScreencast(async () => {
+        if (!isClosed() && !isStopping()) {
+          await startScreencast()
+        }
+      })
+    )
   const motionQuality = createBrowserScreencastMotionQuality({
     options,
     isBacklogged: () => options.isViewerBacklogged?.() === true,
@@ -153,14 +175,16 @@ export function createBrowserScreencastLane(
 
   const handle: BrowserScreencastLane = {
     updateFrameBudget: (budget: BrowserScreencastFrameBudget) =>
-      enqueue(async () => {
-        if (isClosed() || isStopping()) {
-          return
-        }
-        motionQuality.setFullBudget(budget)
-        // Chromium needs a restart for frame caps; the pacer reads its interval live.
-        await startScreencast()
-      }),
+      enqueue(() =>
+        changeScreencast(async () => {
+          if (isClosed() || isStopping()) {
+            return
+          }
+          motionQuality.setFullBudget(budget)
+          // Chromium needs a restart for frame caps; the pacer reads its interval live.
+          await startScreencast()
+        })
+      ),
     stop: () => {
       if (isClosed() || stopping) {
         return
@@ -171,15 +195,17 @@ export function createBrowserScreencastLane(
       snapshotCapture.bumpGeneration()
       snapshotCapture.clearNavigationCaptureTimer()
       framePacer.clearPending(true)
-      void enqueue(async () => {
-        if (deps.isStreamClosed()) {
-          return
-        }
-        // Detaching another session ends its screencast with it.
-        await (cdpSessionId === undefined
-          ? sendCommand('Page.stopScreencast').catch(() => {})
-          : detachOrcaPageSession(webContents, deps.sendPageCommand, cdpSessionId))
-      }).finally(close)
+      void enqueue(() =>
+        changeScreencast(async () => {
+          if (deps.isStreamClosed()) {
+            return
+          }
+          // Detaching another session ends its screencast with it.
+          await (cdpSessionId === undefined
+            ? sendCommand('Page.stopScreencast').catch(() => {})
+            : detachOrcaPageSession(webContents, deps.sendPageCommand, cdpSessionId))
+        })
+      ).finally(close)
     }
   }
 
@@ -187,10 +213,29 @@ export function createBrowserScreencastLane(
     handle,
     cdpSessionId,
     start: async () => {
-      await startScreencast()
+      await changeScreencast(async () => {
+        await startScreencast()
+      })
       void enqueue(async () => {
         await snapshotCapture.emitSnapshotFrame(true)
       })
+    },
+    recoverFirstFrame: (shouldRecover, canRestart) => {
+      void changeScreencast(async () => {
+        if (isClosed() || isStopping() || !shouldRecover()) {
+          return
+        }
+        await sendCommand('Page.stopScreencast', {}, FIRST_FRAME_RECOVERY_COMMAND_TIMEOUT_MS).catch(
+          () => {}
+        )
+        if (isClosed() || isStopping() || !canRestart()) {
+          return
+        }
+        await startScreencast(FIRST_FRAME_RECOVERY_COMMAND_TIMEOUT_MS)
+        void enqueue(async () => {
+          await snapshotCapture.emitSnapshotFrame(true)
+        })
+      }).catch(() => {})
     },
     handleFrame,
     scheduleNavigationFrameCapture: () => snapshotCapture.scheduleNavigationFrameCapture(),
@@ -224,7 +269,6 @@ export function createBrowserScreencastLane(
       Object.assign(options, viewport)
       framePacer.invalidateRawDuplicateCache()
     },
-    getSeq: framePacer.getSeq,
     isStopped: () => isClosed() || stopping,
     close
   }

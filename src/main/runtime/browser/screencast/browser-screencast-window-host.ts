@@ -1,10 +1,9 @@
+import { BrowserError } from '../../../browser/browser-error'
 import { getRuntimeDesktopSurface } from '../../construction/runtime-desktop-surface'
 import type { RuntimeBrowserCommandHost } from '../commands/browser-command-contracts'
 
 const HOST_SCREEN_LOCKED_MESSAGE =
   "The host's screen is locked, so this page can't draw. Reconnect once the host is unlocked."
-const HOST_DISPLAY_ASLEEP_MESSAGE =
-  "This page didn't draw on the host. The host's display may be asleep."
 
 export type ScreencastWindowHostHold = {
   release: () => void
@@ -24,6 +23,9 @@ export function holdScreencastWindowHost(
     return { release: () => {}, noFrameMessage: () => undefined }
   }
   const desktop = getRuntimeDesktopSurface()
+  if (desktop.isScreenLocked?.()) {
+    throw new BrowserError('browser_error', HOST_SCREEN_LOCKED_MESSAGE)
+  }
   // Hidden host compositors stop producing guest frames when throttled.
   const releasePublication = desktop.holdRendererPublication?.(windowId)
   const releaseDisplay = desktop.holdDisplayAwake?.()
@@ -34,13 +36,6 @@ export function holdScreencastWindowHost(
       releaseDisplay?.()
       stopLockWatch?.()
     },
-    noFrameMessage: () => {
-      const state = desktop.readScreenState?.()
-      return state === 'locked'
-        ? HOST_SCREEN_LOCKED_MESSAGE
-        : state === 'idle'
-          ? HOST_DISPLAY_ASLEEP_MESSAGE
-          : undefined
-    }
+    noFrameMessage: () => (desktop.isScreenLocked?.() ? HOST_SCREEN_LOCKED_MESSAGE : undefined)
   }
 }

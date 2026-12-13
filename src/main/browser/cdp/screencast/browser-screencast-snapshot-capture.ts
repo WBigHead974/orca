@@ -7,6 +7,7 @@ import {
   type CleanMarkDeadline
 } from './browser-screencast-clean-frame'
 import { readBrowserScreencastImageSize } from './browser-screencast-image-size'
+import { isEmbedderSizedScreencastGuest } from './browser-screencast-guest-view-limit'
 import { runDebuggerCommandWithTimeout } from './browser-screencast-debugger-command'
 import { holdPaintUntilCdpCaptureSettles } from '../debugger/guest-paint-hold'
 import type {
@@ -25,6 +26,9 @@ import {
 
 // Bound capture time so queued viewport updates and stop can proceed.
 const SNAPSHOT_CAPTURE_TIMEOUT_MS = 10_000
+// Leave time for CDP fallback before the stream's first-frame watchdog expires.
+const WEBVIEW_FIRST_FRAME_NATIVE_CAPTURE_TIMEOUT_MS = 1_000
+const WEBVIEW_FIRST_FRAME_CDP_CAPTURE_TIMEOUT_MS = 2_000
 // Clean-frame native capture leaves room for CDP fallback inside the remote clean-frame budget.
 const CLEAN_FRAME_NATIVE_CAPTURE_TIMEOUT_MS = 2_000
 const MAX_UNCONFIRMED_APPLY_RETRIES = 3
@@ -191,8 +195,11 @@ export function createBrowserScreencastSnapshotCapture(
       navigationRetryCount = 0
       const viewportWidth = positiveInteger(options.viewportWidth)
       const viewportHeight = positiveInteger(options.viewportHeight)
+      const hasViewport = viewportWidth !== null && viewportHeight !== null
       const offscreen = webContents.isOffscreen?.() === true
-      if (viewportWidth && viewportHeight && typeof webContents.capturePage === 'function') {
+      const firstWebviewFrame =
+        hasViewport && getSeq() === 0 && isEmbedderSizedScreencastGuest(webContents)
+      if (hasViewport && typeof webContents.capturePage === 'function') {
         const remainingMs =
           cleanOptions?.deadlineAt !== undefined
             ? cleanOptions.deadlineAt - Date.now()
@@ -200,10 +207,14 @@ export function createBrowserScreencastSnapshotCapture(
         if (remainingMs <= 0) {
           return false
         }
-        const nativeTimeoutMs =
-          cleanOptions?.deadlineAt !== undefined
-            ? Math.min(CLEAN_FRAME_NATIVE_CAPTURE_TIMEOUT_MS, remainingMs)
-            : SNAPSHOT_CAPTURE_TIMEOUT_MS
+        const nativeTimeoutMs = Math.min(
+          remainingMs,
+          firstWebviewFrame
+            ? WEBVIEW_FIRST_FRAME_NATIVE_CAPTURE_TIMEOUT_MS
+            : cleanOptions?.deadlineAt !== undefined
+              ? CLEAN_FRAME_NATIVE_CAPTURE_TIMEOUT_MS
+              : SNAPSHOT_CAPTURE_TIMEOUT_MS
+        )
         const generationSignal =
           generation !== undefined ? (generationAbort ??= new AbortController()).signal : undefined
         const signals = [stopSignal, resizeSignal, generationSignal, cleanOptions?.signal].filter(
@@ -230,9 +241,7 @@ export function createBrowserScreencastSnapshotCapture(
                 buffer.buffer.byteLength === buffer.byteLength ? buffer : new Uint8Array(buffer)
             }
           }
-        } catch {
-          image = null
-        }
+        } catch {}
         // Recheck after capture/catch so a stop, abort, or superseding resize does not fall through into Page.captureScreenshot.
         const bailedAfterNative = bailIfStale()
         if (bailedAfterNative !== null) {
@@ -255,12 +264,15 @@ export function createBrowserScreencastSnapshotCapture(
           captureBeyondViewport: false
         }
         // Not raced with stop or short clean deadlines: a clipped capture Chromium finishes late re-applies metrics after clear.
-        const result = await runDebuggerCommandWithTimeout('Page.captureScreenshot', () =>
-          holdPaintUntilCdpCaptureSettles(webContents, holdPaint, () =>
-            captureOffscreenPage(webContents, () =>
-              dbg.sendCommand('Page.captureScreenshot', screenshotParams)
-            )
-          )
+        const result = await runDebuggerCommandWithTimeout(
+          'Page.captureScreenshot',
+          () =>
+            holdPaintUntilCdpCaptureSettles(webContents, holdPaint, () =>
+              captureOffscreenPage(webContents, () =>
+                dbg.sendCommand('Page.captureScreenshot', screenshotParams)
+              )
+            ),
+          firstWebviewFrame ? WEBVIEW_FIRST_FRAME_CDP_CAPTURE_TIMEOUT_MS : undefined
         )
         const bailedAfterCdp = bailIfStale()
         if (bailedAfterCdp !== null) {

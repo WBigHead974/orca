@@ -126,6 +126,15 @@ export class RuntimeBrowserScreencasts {
     if (!active) {
       createdPageStream = true
       const subscribers = new Map<string, ActiveBrowserScreencastSubscriber>()
+      const failStream = (message: string): void => {
+        for (const subscriber of subscribers.values()) {
+          subscriber.emit?.({ type: 'error', message })
+        }
+        // Terminal errors must force newcomers onto a fresh stream; a starting one stops once started.
+        pendingRecord.stopping = true
+        pendingRecord.session?.stop()
+      }
+      const windowHost = holdScreencastWindowHost(guest, this.host, failStream)
       const pageEvents = watchScreencastViewerPageEvents(guest, subscribers)
       const firstLaneViewers = new Set<string>()
       const pendingRecord: Omit<ActiveBrowserScreencastPage, 'started'> = {
@@ -137,15 +146,6 @@ export class RuntimeBrowserScreencasts {
         lanes: [],
         pointer: pageEvents.pointer
       }
-      const failStream = (message: string): void => {
-        for (const subscriber of pendingRecord.subscribers.values()) {
-          subscriber.emit?.({ type: 'error', message })
-        }
-        // Terminal errors must force newcomers onto a fresh stream; a starting one stops once started.
-        pendingRecord.stopping = true
-        pendingRecord.session?.stop()
-      }
-      const windowHost = holdScreencastWindowHost(guest, this.host, failStream)
       // Active-tab covers hide the guest widget independently of the host.
       const releaseGuestThrottle = rendererPublicationThrottle.acquire(guest)
       const started = startBrowserScreencast(guest, {

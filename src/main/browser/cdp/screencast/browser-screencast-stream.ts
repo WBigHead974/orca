@@ -8,6 +8,7 @@ import {
   browserScreencastDialogEvent,
   createBrowserScreencastPageEventHandler
 } from './browser-screencast-cdp-events'
+import { createScreencastFirstFrameWatch } from './browser-screencast-first-frame'
 import { emitCleanFrameAcrossLanes } from './browser-screencast-clean-frame'
 import { runDebuggerCommandWithTimeout } from './browser-screencast-debugger-command'
 import { createBrowserScreencastDeviceMetrics } from './browser-screencast-device-metrics'
@@ -36,8 +37,6 @@ import type {
   BrowserScreencastSession,
   BrowserScreencastViewport
 } from './browser-screencast-stream-types'
-
-const NO_FRAME_TIMEOUT_MS = 10_000
 
 export async function startBrowserScreencast(
   webContents: WebContents,
@@ -72,6 +71,7 @@ export async function startBrowserScreencast(
   const stopRequested = new AbortController()
   // Each lane encodes the page at its own budget; the stream's own session serves one of them.
   const lanes = new Set<BrowserScreencastLaneController>()
+  const firstFrame = createScreencastFirstFrameWatch(webContents, options, lanes)
 
   const deviceMetrics = createBrowserScreencastDeviceMetrics(webContents, dbg, options)
   const readZoomFactor = (): number =>
@@ -107,7 +107,13 @@ export async function startBrowserScreencast(
       webContents,
       dbg,
       cdpSessionId,
-      options: { ...options, ...budget, ...viewport.getAppliedViewport(), ...viewers },
+      options: {
+        ...options,
+        ...budget,
+        ...viewport.getAppliedViewport(),
+        ...viewers,
+        onFrame: firstFrame.watchFrames(viewers.onFrame)
+      },
       isStreamClosed: isClosed,
       isStreamStopping: isStopping,
       streamStopSignal: stopRequested.signal,
@@ -184,15 +190,14 @@ export async function startBrowserScreencast(
     getActiveLanes: () => Array.from(lanes).filter((lane) => !lane.isStopped())
   })
 
-  const firstLane = createLane(undefined, options, {
-    onFrame: options.onFrame,
-    isViewerBacklogged: options.isViewerBacklogged
-  })
+  const { onFrame, isViewerBacklogged } = options
+  const firstLane = createLane(undefined, options, { onFrame, isViewerBacklogged })
   const handlePageEvent = createBrowserScreencastPageEventHandler({
     options,
     isClosed,
     isStopping,
     scheduleNavigationFrameCapture: () => {
+      firstFrame.onNavigation()
       deviceMetrics.invalidateForNavigation()
       for (const lane of lanes) {
         lane.scheduleNavigationFrameCapture()
@@ -227,6 +232,7 @@ export async function startBrowserScreencast(
       return
     }
     closed = true
+    firstFrame.dispose()
     reemulateScheduler.dispose()
     for (const lane of Array.from(lanes)) {
       lane.close()
@@ -265,13 +271,7 @@ export async function startBrowserScreencast(
       throw new BrowserError('browser_error', 'Browser stream ended.')
     }
     await firstLane.start()
-    // Hidden embedders may stop compositing without producing a frame.
-    const noFrameTimer = setTimeout(() => {
-      if (!closed && !stopping && ![firstLane, ...lanes].some((lane) => lane.getSeq() > 0)) {
-        options.onError?.(options.noFrameMessage?.() ?? 'Browser stream timed out.')
-      }
-    }, NO_FRAME_TIMEOUT_MS)
-    void done.then(() => clearTimeout(noFrameTimer))
+    firstFrame.start()
   } catch (error) {
     if (deviceMetrics.isOverridden()) {
       await deviceMetrics.clear().catch(() => {})
@@ -302,6 +302,7 @@ export async function startBrowserScreencast(
         return
       }
       stopping = true
+      firstFrame.dispose()
       stopRequested.abort()
       reemulateScheduler.dispose()
       for (const lane of Array.from(lanes)) {
