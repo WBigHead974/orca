@@ -81,20 +81,31 @@ it.skipIf(process.platform === 'win32')(
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
     vi.resetModules()
     const probes = await import('../../../provider-relay/provider-relay-exit-probes')
+    let pendingProbe: PromiseWithResolvers<'unproven'> | undefined
     vi.spyOn(probes, 'processesProvenGone').mockImplementation(
       async (_record, _asker, placement) => {
         if (placement.daemon.instance === 'start-0') {
-          await new Promise<void>((resolve) => setTimeout(resolve, 5_001))
+          pendingProbe = Promise.withResolvers<'unproven'>()
+          return pendingProbe.promise
         }
         return 'unproven'
       }
     )
+    const advance = async (ms: number) => {
+      const previousProbe = pendingProbe
+      await vi.advanceTimersByTimeAsync(ms)
+      if (previousProbe) {
+        pendingProbe = undefined
+        previousProbe.resolve('unproven')
+        await vi.advanceTimersByTimeAsync(0)
+      }
+    }
     const relays = await import('../../../provider-relay/app-provider-relays')
     const inventory = await import('../../../provider-relay/provider-relay-launch-inventory')
     const { StructuredAgentSessionKeptOpens: KeptOpens } =
       await import('./structured-agent-session-kept-open-reconciler')
     relays.registerReattachableProviderRelayAgent('codex-test', { provider: 'codex' })
-    // No daemon start answers, and each one's daemon (this process) is alive: every ask stays unknown.
+    // No daemon answers or returns exit proof, so every ask stays unknown.
     relays.installProviderRelayRoute({
       current: async () => null,
       all: async () => [],
@@ -142,13 +153,13 @@ it.skipIf(process.platform === 'win32')(
       keptOpens.adopted(sessionId, sessions.get(sessionId)!)
       // Each start begins waiting 37 s after the last, so their backoffs never line up on their own.
       for (let s = 0; s < 37; s += 1) {
-        await vi.advanceTimersByTimeAsync(1_000)
+        await advance(1_000)
       }
     }
     asks.length = 0
     const hourFrom = Date.now() + 60 * 60_000
     for (let s = 0; s < 2 * 60 * 60; s += 5) {
-      await vi.advanceTimersByTimeAsync(5_000)
+      await advance(5_000)
     }
     const inLastHour = asks.filter(({ at }) => at >= hourFrom)
     const lastHour = new Set(inLastHour.map(({ at }) => at))
