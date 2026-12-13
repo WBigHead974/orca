@@ -26,6 +26,7 @@ export class AcpScriptedAgent {
   readonly frames: FakeFrame[] = []
   private readonly methods = new Map<string, Handler>()
   private readonly requests = new Map<string | number | null, (response: FakeFrame) => void>()
+  private readonly frameListeners = new Set<Handler>()
   private suffix = ''
 
   constructor() {
@@ -36,6 +37,9 @@ export class AcpScriptedAgent {
         const frame = frameSchema.parse(JSON.parse(this.suffix.slice(0, newline)))
         this.suffix = this.suffix.slice(newline + 1)
         this.frames.push(frame)
+        for (const listener of this.frameListeners) {
+          listener(frame)
+        }
         if (frame.method !== undefined) {
           this.methods.get(frame.method)?.(frame)
         } else if (frame.id !== undefined) {
@@ -48,6 +52,21 @@ export class AcpScriptedAgent {
 
   on(method: string, handler: Handler): void {
     this.methods.set(method, handler)
+  }
+  async waitForFrame(method: string, index = 0): Promise<FakeFrame[]> {
+    const frames = () => this.frames.filter((frame) => frame.method === method)
+    if (frames().length > index) {
+      return frames()
+    }
+    const arrival = Promise.withResolvers<void>()
+    const listener: Handler = (frame) => {
+      if (frame.method === method && frames().length > index) {
+        arrival.resolve()
+      }
+    }
+    this.frameListeners.add(listener)
+    await arrival.promise.finally(() => this.frameListeners.delete(listener))
+    return frames()
   }
   confirmConfigOptions(base: readonly unknown[]): void {
     this.on('session/set_config_option', (frame) => {

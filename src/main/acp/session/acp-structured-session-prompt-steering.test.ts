@@ -129,9 +129,9 @@ async function openAntigravityChat(options: { stopGraceMs?: number } = {}) {
     agent.close()
   })
   const request = async (method: string, index = 0) => {
-    const frames = () => agent.frames.filter((frame) => frame.method === method)
-    await vi.waitFor(() => expect(frames(), JSON.stringify(agent.frames)).toHaveLength(index + 1))
-    return frames()[index]!
+    const frames = await agent.waitForFrame(method, index)
+    expect(frames, JSON.stringify(agent.frames)).toHaveLength(index + 1)
+    return frames[index]!
   }
   const send = rig.send('Keep working.')
   expect(await send.result).toMatchObject({ ok: true })
@@ -145,16 +145,24 @@ async function openAntigravityChat(options: { stopGraceMs?: number } = {}) {
       update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }
     })
   const toolCall = async (toolCallId: string) => {
+    const published = Promise.withResolvers<void>()
+    const release = rig.host.observeConversationPublications(HOST_TEST_SESSION, {
+      next: ({ commit }) => {
+        if (commit?.publication?.items.some(({ body }) => body.kind === 'tool-call')) {
+          published.resolve()
+        }
+      },
+      error: published.reject
+    })
     agent.notify('session/update', {
       sessionId: SESSION,
       update: { sessionUpdate: 'tool_call', toolCallId, title: 'Run ls', status: 'pending' }
     })
-    await vi.waitFor(async () => {
-      const history = await rig.host.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })
-      expect(history.ok && history.page.items.some(({ body }) => body.kind === 'tool-call')).toBe(
-        true
-      )
-    })
+    await published.promise.finally(release)
+    const history = await rig.host.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })
+    expect(history.ok && history.page.items.some(({ body }) => body.kind === 'tool-call')).toBe(
+      true
+    )
   }
   const endReply = () =>
     agent.notify('session/update', {
